@@ -106,11 +106,12 @@ type CheckinService struct {
 	entClient   *dbent.Client
 	settingRepo SettingRepository
 	userRepo    UserRepository
+	settings    *SettingService
 }
 
 // NewCheckinService builds the service.
-func NewCheckinService(entClient *dbent.Client, settingRepo SettingRepository, userRepo UserRepository) *CheckinService {
-	return &CheckinService{entClient: entClient, settingRepo: settingRepo, userRepo: userRepo}
+func NewCheckinService(entClient *dbent.Client, settingRepo SettingRepository, userRepo UserRepository, settings *SettingService) *CheckinService {
+	return &CheckinService{entClient: entClient, settingRepo: settingRepo, userRepo: userRepo, settings: settings}
 }
 
 func checkinLocation() *time.Location {
@@ -189,6 +190,10 @@ func (s *CheckinService) SaveConfig(ctx context.Context, enabled bool, rewards [
 	}
 	if err := s.settingRepo.Set(ctx, SettingKeyCheckinRewards, string(payload)); err != nil {
 		return CheckinConfig{}, err
+	}
+	// CHECKIN_ENABLED is part of the SSR-injected public settings; expire index.html immediately.
+	if s.settings != nil && s.settings.onUpdate != nil {
+		s.settings.onUpdate()
 	}
 	return CheckinConfig{Enabled: enabled, Rewards: clean}, nil
 }
