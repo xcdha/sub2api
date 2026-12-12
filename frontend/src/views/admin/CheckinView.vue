@@ -9,7 +9,7 @@
     </header>
 
     <section class="card p-5 sm:p-6">
-      <form class="space-y-6" @submit.prevent="handleSave">
+      <form class="space-y-6" novalidate @submit.prevent="handleSave">
         <label class="flex cursor-pointer items-center gap-3">
           <input
             v-model="enabled"
@@ -30,9 +30,8 @@
               <input
                 v-model.number="rewards[idx]"
                 type="number"
-                min="0.00000001"
-                max="1000000"
-                step="0.01"
+                step="any"
+                inputmode="decimal"
                 class="input"
                 :disabled="saving || loading"
               />
