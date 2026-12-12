@@ -226,6 +226,7 @@ func ProvideUserHandler(userService *service.UserService, authService *service.A
 func ProvideHandlers(
 	qqBotHandler *QQBotHandler,
 	lotteryHandler *LotteryHandler,
+	checkinHandler *CheckinHandler,
 	authHandler *AuthHandler,
 	userHandler *UserHandler,
 	mcpOAuthHandler *MCPOAuthHandler,
@@ -262,6 +263,7 @@ func ProvideHandlers(
 	return &Handlers{
 		QQBot:            qqBotHandler,
 		Lottery:          lotteryHandler,
+		Checkin:          checkinHandler,
 		Auth:             authHandler,
 		User:             userHandler,
 		MCPOAuth:         mcpOAuthHandler,
@@ -296,6 +298,7 @@ func ProvideHandlers(
 
 // ProviderSet is the Wire provider set for all handlers
 var ProviderSet = wire.NewSet(
+	NewCheckinHandler,
 	NewTeamHandler,
 	NewSubsiteHandler,
 	NewQQBotHandler,
