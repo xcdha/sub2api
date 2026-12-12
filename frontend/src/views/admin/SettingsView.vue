@@ -7560,6 +7560,19 @@
 
         <!-- Tab: Features (功能开关) -->
         <div v-show="activeTab === 'features'" class="space-y-6">
+          <div class="card p-5" data-testid="settings-checkin-entry">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 class="text-base font-semibold text-gray-900 dark:text-white">每日签到</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
+                  用户每日签到领取余额奖励，支持开关与 5 天阶梯奖励配置。
+                </p>
+              </div>
+              <router-link to="/admin/checkins" class="btn btn-primary">
+                前往配置
+              </router-link>
+            </div>
+          </div>
           <ErrorRequestSettings v-model="form.error_requests_balance_mode" :user-id="authStore.user?.id" />
         <SmartOpsSidebarSettings v-model="form.smart_ops_hidden_menu_items" />
         <GroupQualityRoutingSettings v-model="form.api_key_group_quality_routing_enabled" :multi-group-enabled="form.api_key_multi_group_enabled" :user-id="authStore.user?.id" />
