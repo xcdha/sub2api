@@ -282,6 +282,18 @@ const routes: RouteRecordRaw[] = [
     redirect: redirectLegacyRedeem,
   },
   {
+    path: '/checkin',
+    name: 'DailyCheckin',
+    component: () => import('@/views/user/CheckinView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: '每日签到' }
+  },
+  {
+    path: '/admin/checkins',
+    name: 'AdminCheckins',
+    component: () => import('@/views/admin/CheckinView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: '每日签到管理' }
+  },
+  {
     path: '/lottery',
     name: 'Lottery',
     component: () => import('@/views/user/LotteryView.vue'),
