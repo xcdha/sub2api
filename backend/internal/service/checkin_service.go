@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -21,7 +22,7 @@ const (
 
 	// CheckinCycleDays is the length of one reward cycle.
 	CheckinCycleDays = 5
-	checkinMaxReward = 1000000.0
+	checkinMaxReward = 999999999999.99999999
 	checkinTZName    = "Asia/Shanghai"
 )
 
@@ -171,8 +172,8 @@ func (s *CheckinService) SaveConfig(ctx context.Context, enabled bool, rewards [
 	}
 	clean := make([]float64, 0, CheckinCycleDays)
 	for i, v := range rewards {
-		if v <= 0 || v > checkinMaxReward {
-			return CheckinConfig{}, fmt.Errorf("第 %d 天奖励必须在 0 到 %d 之间", i+1, int(checkinMaxReward))
+		if math.IsNaN(v) || math.IsInf(v, 0) || v <= 0 || v > checkinMaxReward {
+			return CheckinConfig{}, fmt.Errorf("第 %d 天奖励必须大于 0，且不超过 NUMERIC(20,8) 的可存范围", i+1)
 		}
 		clean = append(clean, v)
 	}
