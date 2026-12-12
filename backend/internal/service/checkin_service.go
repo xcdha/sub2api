@@ -192,6 +192,23 @@ func (s *CheckinService) SaveConfig(ctx context.Context, enabled bool, rewards [
 	return CheckinConfig{Enabled: enabled, Rewards: clean}, nil
 }
 
+// scanRow runs a query expected to return a single row and scans it.
+// ent.Client exposes QueryContext/ExecContext but not QueryRowContext.
+func (s *CheckinService) scanRow(ctx context.Context, query string, args []any, dest ...any) error {
+	rows, err := s.entClient.QueryContext(ctx, query, args...)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = rows.Close() }()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		return sql.ErrNoRows
+	}
+	return rows.Scan(dest...)
+}
+
 // historyDates returns the set of signed dates (YYYY-MM-DD) for a user.
 func (s *CheckinService) historyDates(ctx context.Context, userID int64, limit int) (map[string]bool, error) {
 	out := make(map[string]bool)
@@ -368,12 +385,12 @@ func (s *CheckinService) CheckIn(ctx context.Context, userID int64, ip string) (
 	}
 	before := s.userBalance(ctx, userID)
 	var recordID int64
-	err = s.entClient.QueryRowContext(ctx,
+	err = s.scanRow(ctx,
 		`INSERT INTO user_checkins (user_id, checkin_date, streak_day, reward, balance_before, ip)
 		 VALUES ($1, $2, $3, $4, $5, NULLIF($6, ''))
 		 ON CONFLICT (user_id, checkin_date) DO NOTHING
 		 RETURNING id`,
-		userID, todayStr, streakDay, reward, before, ip).Scan(&recordID)
+		[]any{userID, todayStr, streakDay, reward, before, ip}, &recordID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, ErrCheckinAlreadyChecked
 	}
@@ -409,8 +426,8 @@ func (s *CheckinService) History(ctx context.Context, userID int64, page, pageSi
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
-	if err := s.entClient.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM user_checkins WHERE user_id = $1`, userID).Scan(&out.Total); err != nil {
+	if err := s.scanRow(ctx,
+		`SELECT COUNT(*) FROM user_checkins WHERE user_id = $1`, []any{userID}, &out.Total); err != nil {
 		return nil, err
 	}
 	rows, err := s.entClient.QueryContext(ctx,
@@ -438,13 +455,13 @@ func (s *CheckinService) Stats(ctx context.Context) (*CheckinStats, error) {
 		return out, nil
 	}
 	todayStr := checkinToday().Format("2006-01-02")
-	if err := s.entClient.QueryRowContext(ctx,
+	if err := s.scanRow(ctx,
 		`SELECT
 		   (SELECT COUNT(DISTINCT user_id) FROM user_checkins WHERE checkin_date = $1),
 		   (SELECT COUNT(DISTINCT user_id) FROM user_checkins),
 		   (SELECT COUNT(*) FROM user_checkins),
 		   (SELECT COALESCE(SUM(reward), 0)::float8 FROM user_checkins)`,
-		todayStr).Scan(&out.TodayUsers, &out.TotalUsers, &out.TotalCheckins, &out.TotalReward); err != nil {
+		[]any{todayStr}, &out.TodayUsers, &out.TotalUsers, &out.TotalCheckins, &out.TotalReward); err != nil {
 		return nil, err
 	}
 	return out, nil
@@ -462,8 +479,8 @@ func (s *CheckinService) Records(ctx context.Context, page, pageSize int) (*Chec
 	if pageSize < 1 || pageSize > 100 {
 		pageSize = 20
 	}
-	if err := s.entClient.QueryRowContext(ctx,
-		`SELECT COUNT(*) FROM user_checkins`).Scan(&out.Total); err != nil {
+	if err := s.scanRow(ctx,
+		`SELECT COUNT(*) FROM user_checkins`, nil, &out.Total); err != nil {
 		return nil, err
 	}
 	rows, err := s.entClient.QueryContext(ctx,
