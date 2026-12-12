@@ -223,8 +223,8 @@ async function handleSave() {
   }
   for (let i = 0; i < rewards.value.length; i += 1) {
     const v = Number(rewards.value[i])
-    if (!Number.isFinite(v) || v <= 0 || v > 1000000) {
-      appStore.showError(`第 ${i + 1} 天奖励无效`)
+    if (!Number.isFinite(v) || v <= 0) {
+      appStore.showError(`第 ${i + 1} 天奖励必须是大于 0 的有限数值`)
       return
     }
   }
