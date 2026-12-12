@@ -221,7 +221,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	qqBotHandler := handler.NewQQBotHandler(qqbotService)
 	subscriptionService := service.NewSubscriptionService(groupRepository, userSubscriptionRepository, billingCacheService, client, configConfig)
 	lotteryService := service.NewLotteryService(client, userRepository, subscriptionService, billingCacheService, apiKeyAuthCacheInvalidator, settingService)
-	checkinService := service.NewCheckinService(client, settingRepository, userRepository)
+	checkinService := service.NewCheckinService(client, settingRepository, userRepository, settingService)
 	checkinHandler := handler.NewCheckinHandler(checkinService)
 	geoJSResolver := serverless.NewGeoJSResolver(redisClient)
 	lotteryHandler := handler.NewLotteryHandler(lotteryService, geoJSResolver)
