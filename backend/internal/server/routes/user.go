@@ -32,6 +32,12 @@ func RegisterUserRoutes(
 		bot.POST("/binding-code", panelRateLimiter.Heavy(), h.QQBot.CreateBindingCode)
 		bot.POST("/binding-confirm", h.QQBot.ConfirmBinding)
 	}
+	if h.Checkin != nil {
+		checkin := authenticated.Group("/checkin")
+		checkin.GET("", h.Checkin.Status)
+		checkin.GET("/history", h.Checkin.History)
+		checkin.POST("", h.Checkin.CheckIn)
+	}
 	if h.Lottery != nil {
 		lottery := authenticated.Group("/lottery")
 		lottery.Use(handler.LotteryVisitorContext)
