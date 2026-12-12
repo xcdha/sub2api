@@ -128,6 +128,7 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 
 		SupportTicketEnabled: settings.SupportTicketEnabled,
 		LotteryEnabled:       settings.LotteryEnabled,
+		CheckinEnabled:       settings.CheckinEnabled,
 
 		AffiliateEnabled:     settings.AffiliateEnabled,
 		AgentResellerEnabled: settings.AgentResellerEnabled,
