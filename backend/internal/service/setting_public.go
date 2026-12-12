@@ -247,6 +247,7 @@ func (s *SettingService) getBasePublicSettings(ctx context.Context) (*PublicSett
 		SettingKeyPluginManagementEnabled,
 		SettingKeySupportTicketEnabled,
 		SettingKeyLotteryEnabled,
+		SettingKeyCheckinEnabled,
 		SettingKeyAffiliateEnabled,
 		SettingKeyAgentResellerEnabled,
 		SettingKeyRiskControlEnabled,
@@ -397,6 +398,7 @@ func (s *SettingService) getBasePublicSettings(ctx context.Context) (*PublicSett
 		PluginManagementEnabled: settings[SettingKeyPluginManagementEnabled] == "true",
 		SupportTicketEnabled:    settings[SettingKeySupportTicketEnabled] == "true",
 		LotteryEnabled:          settings[SettingKeyLotteryEnabled] == "true",
+		CheckinEnabled:          settings[SettingKeyCheckinEnabled] == "true",
 
 		AffiliateEnabled:     settings[SettingKeyAffiliateEnabled] == "true",
 		AgentResellerEnabled: settings[SettingKeyAgentResellerEnabled] == "true",
@@ -746,6 +748,7 @@ type PublicSettingsInjectionPayload struct {
 	PluginManagementEnabled               bool `json:"plugin_management_enabled"`
 	SupportTicketEnabled                  bool `json:"support_ticket_enabled"`
 	LotteryEnabled                        bool `json:"lottery_enabled"`
+	CheckinEnabled                        bool `json:"checkin_enabled"`
 	AffiliateEnabled                      bool `json:"affiliate_enabled"`
 	AgentResellerEnabled                  bool `json:"agent_reseller_enabled"`
 	RiskControlEnabled                    bool `json:"risk_control_enabled"`
@@ -850,6 +853,7 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		PluginManagementEnabled:               settings.PluginManagementEnabled,
 		SupportTicketEnabled:                  settings.SupportTicketEnabled,
 		LotteryEnabled:                        settings.LotteryEnabled,
+		CheckinEnabled:                        settings.CheckinEnabled,
 		AffiliateEnabled:                      settings.AffiliateEnabled,
 		AgentResellerEnabled:                  settings.AgentResellerEnabled,
 		RiskControlEnabled:                    settings.RiskControlEnabled,
