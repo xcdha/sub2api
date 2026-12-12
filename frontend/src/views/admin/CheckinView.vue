@@ -1,5 +1,6 @@
 <template>
-  <div class="mx-auto max-w-6xl space-y-6">
+  <AppLayout>
+    <div class="mx-auto max-w-6xl space-y-6">
     <header class="space-y-2">
       <h1 class="text-2xl font-bold text-gray-900 dark:text-white">每日签到管理</h1>
       <p class="text-sm text-gray-500 dark:text-dark-400">
@@ -135,6 +136,7 @@
       </div>
     </section>
   </div>
+  </AppLayout>
 </template>
 
 <script setup lang="ts">
@@ -147,6 +149,7 @@ import {
   type CheckinRecord,
   type CheckinStats
 } from '@/api/checkin'
+import AppLayout from '@/components/layout/AppLayout.vue'
 import { useAppStore } from '@/stores/app'
 
 const appStore = useAppStore()
