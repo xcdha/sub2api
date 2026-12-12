@@ -95,6 +95,7 @@ function defineFlag<K extends keyof PublicSettings>(
  */
 export const FeatureFlags = {
   lottery: defineFlag({ key: 'lottery_enabled', mode: 'opt-in', label: 'Recharge Draws' }),
+  checkin: defineFlag({ key: 'checkin_enabled', mode: 'opt-in', label: 'Daily Check-in' }),
   excelBps: defineFlag({ key: 'excel_bps_enabled', mode: 'opt-out', label: 'Excel / BPS' }),
   prismBrowser: defineFlag({ key: 'prism_browser_enabled', mode: 'opt-in', label: 'Prism browser bridge' }),
   channelMonitor: defineFlag({
