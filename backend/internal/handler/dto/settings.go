@@ -526,6 +526,7 @@ type PublicSettings struct {
 
 	SupportTicketEnabled bool `json:"support_ticket_enabled"`
 	LotteryEnabled       bool `json:"lottery_enabled"`
+	CheckinEnabled       bool `json:"checkin_enabled"`
 
 	AffiliateEnabled     bool `json:"affiliate_enabled"`
 	AgentResellerEnabled bool `json:"agent_reseller_enabled"`
