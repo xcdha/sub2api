@@ -50,6 +50,13 @@ func RegisterAdminRoutes(
 		admin.PUT("/subsites/:id/groups", gin.HandlerFunc(stepUpAuth), h.Subsite.AdminGroups)
 		admin.POST("/subsites/:id/settle", gin.HandlerFunc(stepUpAuth), h.Subsite.AdminSettle)
 	}
+	if h.Checkin != nil {
+		checkin := admin.Group("/checkins")
+		checkin.GET("/config", h.Checkin.AdminConfig)
+		checkin.PUT("/config", h.Checkin.SaveAdminConfig)
+		checkin.GET("/stats", h.Checkin.AdminStats)
+		checkin.GET("/records", h.Checkin.AdminRecords)
+	}
 	if h.Lottery != nil {
 		lottery := admin.Group("/lottery")
 		lottery.GET("/settings", h.Lottery.Settings)
