@@ -220,6 +220,7 @@ export interface PublicSettings {
   theme_radius?: number
   theme_font?: string
   theme_default_mode?: string
+  checkin_enabled?: boolean
   password_reset_enabled: boolean
   invitation_code_enabled: boolean
   login_agreement_enabled?: boolean
