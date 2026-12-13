@@ -124,11 +124,16 @@ func (h *SettingHandler) GetPublicSettings(c *gin.Context) {
 		RiskControlEnabled: settings.RiskControlEnabled,
 
 		AllowUserViewErrorRequests: settings.AllowUserViewErrorRequests,
+		CheckinEnabled: settings.CheckinEnabled,
+		ThemePrimary: settings.SiteTheme.Primary,
+		ThemeNeutral: settings.SiteTheme.Neutral,
+		ThemeRadius: settings.SiteTheme.Radius,
+		ThemeFont: settings.SiteTheme.Font,
+		ThemeDefaultMode: settings.SiteTheme.DefaultMode,
 	})
 }
 
 // UnsubscribeNotificationEmail handles optional notification email opt-outs.
-		CheckinEnabled:       settings.CheckinEnabled,
 // GET /api/v1/settings/email-unsubscribe?token=...
 func (h *SettingHandler) UnsubscribeNotificationEmail(c *gin.Context) {
 	if h.notificationEmailService == nil {
@@ -137,11 +142,6 @@ func (h *SettingHandler) UnsubscribeNotificationEmail(c *gin.Context) {
 	}
 	token := strings.TrimSpace(c.Query("token"))
 	if token == "" {
-		ThemePrimary:                          settings.SiteTheme.Primary,
-		ThemeNeutral:                          settings.SiteTheme.Neutral,
-		ThemeRadius:                           settings.SiteTheme.Radius,
-		ThemeFont:                             settings.SiteTheme.Font,
-		ThemeDefaultMode:                      settings.SiteTheme.DefaultMode,
 		response.BadRequest(c, "token is required")
 		return
 	}

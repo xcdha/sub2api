@@ -242,14 +242,14 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyAffiliateEnabled,
 		SettingKeyRiskControlEnabled,
 		SettingKeyAllowUserViewErrorRequests,
+		SettingKeyCheckinEnabled,
 	}
+	keys = append(keys, siteThemeSettingKeys()...)
 
 	settings, err := s.settingRepo.GetMultiple(ctx, keys)
 	if err != nil {
 		return nil, fmt.Errorf("get public settings: %w", err)
-		SettingKeyCheckinEnabled,
 	}
-	keys = append(keys, siteThemeSettingKeys()...)
 
 	linuxDoEnabled := false
 	if raw, ok := settings[SettingKeyLinuxDoConnectEnabled]; ok {
@@ -380,6 +380,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
+		SiteTheme:                   parseSiteThemeSettings(settings),
+		CheckinEnabled:              settings[SettingKeyCheckinEnabled] == "true",
 	}, nil
 }
 
@@ -397,8 +399,6 @@ func normalizeChannelMonitorMode(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case ChannelMonitorModeV1, "":
 		return ChannelMonitorModeV1
-		SiteTheme:                             parseSiteThemeSettings(settings),
-		CheckinEnabled:          settings[SettingKeyCheckinEnabled] == "true",
 	case ChannelMonitorModeV2:
 		return ChannelMonitorModeV2
 	default:
@@ -626,6 +626,13 @@ type PublicSettingsInjectionPayload struct {
 	BalanceLowNotifyThreshold   float64 `json:"balance_low_notify_threshold"`
 	BalanceLowNotifyRechargeURL string  `json:"balance_low_notify_recharge_url"`
 
+	// Theme values are allowlisted names; the frontend maps them to local palettes.
+	ThemePrimary     string  `json:"theme_primary"`
+	ThemeNeutral     string  `json:"theme_neutral"`
+	ThemeRadius      float64 `json:"theme_radius"`
+	ThemeFont        string  `json:"theme_font"`
+	ThemeDefaultMode string  `json:"theme_default_mode"`
+
 	// Feature flags — MUST match the opt-in/opt-out registry in
 	// frontend/src/utils/featureFlags.ts. Missing a field here is the bug
 	// that hid the "可用渠道" menu on page refresh.
@@ -649,6 +656,7 @@ type PublicSettingsInjectionPayload struct {
 	AffiliateEnabled              bool `json:"affiliate_enabled"`
 	RiskControlEnabled            bool `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests    bool `json:"allow_user_view_error_requests"`
+	CheckinEnabled               bool `json:"checkin_enabled"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.
@@ -719,6 +727,11 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		AccountQuotaNotifyEnabled:           settings.AccountQuotaNotifyEnabled,
 		BalanceLowNotifyThreshold:           settings.BalanceLowNotifyThreshold,
 		BalanceLowNotifyRechargeURL:         settings.BalanceLowNotifyRechargeURL,
+		ThemePrimary:                        settings.SiteTheme.Primary,
+		ThemeNeutral:                        settings.SiteTheme.Neutral,
+		ThemeRadius:                         settings.SiteTheme.Radius,
+		ThemeFont:                           settings.SiteTheme.Font,
+		ThemeDefaultMode:                    settings.SiteTheme.DefaultMode,
 
 		ChannelMonitorEnabled:                settings.ChannelMonitorEnabled,
 		ChannelMonitorMode:                   settings.ChannelMonitorMode,
@@ -734,21 +747,15 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 		AffiliateEnabled:                     settings.AffiliateEnabled,
 		RiskControlEnabled:                   settings.RiskControlEnabled,
 		AllowUserViewErrorRequests:           settings.AllowUserViewErrorRequests,
+		CheckinEnabled:                       settings.CheckinEnabled,
 	}, nil
 }
 
-	// Site theme: allowlisted names only; the frontend maps them to built-in palettes.
-	ThemePrimary     string  `json:"theme_primary"`
-	ThemeNeutral     string  `json:"theme_neutral"`
-	ThemeRadius      float64 `json:"theme_radius"`
-	ThemeFont        string  `json:"theme_font"`
-	ThemeDefaultMode string  `json:"theme_default_mode"`
 // filterUserVisibleMenuItems filters out admin-only menu items from a raw JSON
 // array string, returning only items with visibility != "admin".
 func filterUserVisibleMenuItems(raw string) json.RawMessage {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || raw == "[]" {
-	CheckinEnabled                        bool `json:"checkin_enabled"`
 		return json.RawMessage("[]")
 	}
 	var items []struct {
@@ -839,11 +846,6 @@ func extractOriginFromURL(rawURL string) string {
 	if err != nil || u.Host == "" {
 		return ""
 	}
-		ThemePrimary:                          settings.SiteTheme.Primary,
-		ThemeNeutral:                          settings.SiteTheme.Neutral,
-		ThemeRadius:                           settings.SiteTheme.Radius,
-		ThemeFont:                             settings.SiteTheme.Font,
-		ThemeDefaultMode:                      settings.SiteTheme.DefaultMode,
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return ""
 	}
@@ -853,7 +855,6 @@ func extractOriginFromURL(rawURL string) string {
 // parseCustomMenuItemURLs extracts URLs from a raw JSON array of custom menu items.
 func parseCustomMenuItemURLs(raw string) []string {
 	raw = strings.TrimSpace(raw)
-		CheckinEnabled:                        settings.CheckinEnabled,
 	if raw == "" || raw == "[]" {
 		return nil
 	}

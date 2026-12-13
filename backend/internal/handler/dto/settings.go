@@ -451,6 +451,12 @@ type PublicSettings struct {
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 
 	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
+	CheckinEnabled bool `json:"checkin_enabled"`
+	ThemePrimary string `json:"theme_primary"`
+	ThemeNeutral string `json:"theme_neutral"`
+	ThemeRadius float64 `json:"theme_radius"`
+	ThemeFont string `json:"theme_font"`
+	ThemeDefaultMode string `json:"theme_default_mode"`
 }
 
 type LoginAgreementDocument struct {
@@ -526,16 +532,9 @@ type OpenAIFastPolicyRule struct {
 	UserIDs              []int64  `json:"user_ids,omitempty"`
 	ErrorMessage         string   `json:"error_message,omitempty"`
 	ModelWhitelist       []string `json:"model_whitelist,omitempty"`
-	CheckinEnabled       bool `json:"checkin_enabled"`
 	FallbackAction       string   `json:"fallback_action,omitempty"`
 	FallbackErrorMessage string   `json:"fallback_error_message,omitempty"`
 }
-	// Site theme (read-only here; the primary admin edits it via /admin/settings/theme).
-	ThemePrimary     string  `json:"theme_primary"`
-	ThemeNeutral     string  `json:"theme_neutral"`
-	ThemeRadius      float64 `json:"theme_radius"`
-	ThemeFont        string  `json:"theme_font"`
-	ThemeDefaultMode string  `json:"theme_default_mode"`
 
 // OpenAIFastPolicySettings OpenAI fast 策略配置 DTO
 type OpenAIFastPolicySettings struct {
