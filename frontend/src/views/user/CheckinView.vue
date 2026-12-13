@@ -8,6 +8,15 @@
       </p>
     </header>
 
+    <div
+      v-if="status && !status.enabled"
+      class="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-200"
+      role="status"
+      data-testid="checkin-disabled-notice"
+    >
+      每日签到暂未开放，当前无法领取签到奖励。
+    </div>
+
     <section class="card overflow-hidden">
       <div
         class="grid gap-6 bg-gradient-to-br from-primary-600 to-primary-700 px-6 py-7 text-white
