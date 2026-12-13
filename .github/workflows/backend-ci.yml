@@ -84,6 +84,7 @@ jobs:
           working-directory: backend
 
   release-helpers:
+    if: github.ref == 'refs/heads/production' || startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6

@@ -9,6 +9,9 @@ type AuthSubject struct {
 	Concurrency int
 }
 
+// PrimaryAdminUserID is the bootstrap administrator allowed to change site-wide appearance.
+const PrimaryAdminUserID int64 = 1
+
 func GetAuthSubjectFromContext(c *gin.Context) (AuthSubject, bool) {
 	value, exists := c.Get(string(ContextKeyUser))
 	if !exists {
