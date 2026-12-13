@@ -342,3 +342,16 @@ func TestUpdateSettingsWithAuthSourceDefaults_NegativeQuotaRejected(t *testing.T
 	require.Error(t, err, "expected error for negative quota")
 	require.Equal(t, "INVALID_DEFAULT_PLATFORM_QUOTA", infraerrors.Reason(err))
 }
+
+func TestUpdateSettingsRejectsFormerForkPlatformQuotaKeys(t *testing.T) {
+	svc := newSettingServiceForPlatformQuotaTest(nil)
+	for _, platform := range []string{"mistral", "qwen", "hunyuan", "doubao", "mimo"} {
+		err := svc.UpdateSettings(context.Background(), &SystemSettings{
+			DefaultPlatformQuotas: map[string]*DefaultPlatformQuotaSetting{
+				platform: {DailyLimitUSD: floatPtrPQ(1)},
+			},
+		})
+		require.Error(t, err, "platform %q is not registered by official main", platform)
+		require.Equal(t, "INVALID_DEFAULT_PLATFORM_QUOTA", infraerrors.Reason(err))
+	}
+}

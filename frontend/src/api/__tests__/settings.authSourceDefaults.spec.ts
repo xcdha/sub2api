@@ -271,21 +271,20 @@ describe("normalizePlatformQuotasMap", () => {
     expect(result.opencode_go).toEqual({ daily: null, weekly: null, monthly: null });
   });
 
-  it("保留未知平台 key（后端新加、前端未收录）", () => {
+  it("filters legacy provider keys that are absent from the official registry", () => {
     const result = normalizePlatformQuotasMap({
-      anthropic: { daily: 5, weekly: null, monthly: null },
-      some_future_platform: { daily: 7, weekly: 8, monthly: 9 },
-    } as DefaultPlatformQuotasMap);
-    expect(result.some_future_platform).toEqual({ daily: 7, weekly: 8, monthly: 9 });
-    expect(result.anthropic).toEqual({ daily: 5, weekly: null, monthly: null });
-  });
-
-  it("未知平台的非 number 值归一化为 null", () => {
-    const result = normalizePlatformQuotasMap({
-      some_future_platform: { daily: "50" as unknown as number, weekly: undefined as unknown as number, monthly: null },
-    } as DefaultPlatformQuotasMap);
-    expect(result.some_future_platform).toEqual({ daily: null, weekly: null, monthly: null });
-  });
+      anthropic: { daily: 6, weekly: null, monthly: null },
+      mistral: { daily: 1, weekly: null, monthly: null },
+      qwen: { daily: null, weekly: 2, monthly: null },
+      hunyuan: { daily: null, weekly: null, monthly: 3 },
+      doubao: { daily: 4, weekly: null, monthly: null },
+      mimo: { daily: 5, weekly: null, monthly: null },
+    } as DefaultPlatformQuotasMap)
+    expect(result.anthropic).toEqual({ daily: 6, weekly: null, monthly: null })
+    for (const platform of ["mistral", "qwen", "hunyuan", "doubao", "mimo"]) {
+      expect(result).not.toHaveProperty(platform)
+    }
+  })
 
   it("非 number 类型的值归一化为 null", () => {
     const result = normalizePlatformQuotasMap({
@@ -334,12 +333,20 @@ describe("sanitizePlatformQuotasMap", () => {
     expect(result.ollama_cloud).toEqual({ daily: 3, weekly: 0, monthly: null });
   });
 
-  it("保留未知平台 key 且同样清洗其值", () => {
+  it("filters legacy provider keys while sanitizing the official settings payload", () => {
     const result = sanitizePlatformQuotasMap({
-      some_future_platform: { daily: 7, weekly: -3, monthly: "x" as unknown as number },
-    } as DefaultPlatformQuotasMap);
-    expect(result.some_future_platform).toEqual({ daily: 7, weekly: null, monthly: null });
-  });
+      anthropic: { daily: 6, weekly: null, monthly: null },
+      mistral: { daily: 1, weekly: null, monthly: null },
+      qwen: { daily: null, weekly: 2, monthly: null },
+      hunyuan: { daily: null, weekly: null, monthly: 3 },
+      doubao: { daily: 4, weekly: null, monthly: null },
+      mimo: { daily: 5, weekly: null, monthly: null },
+    } as DefaultPlatformQuotasMap)
+    expect(result.anthropic?.daily).toBe(6)
+    for (const platform of ["mistral", "qwen", "hunyuan", "doubao", "mimo"]) {
+      expect(result).not.toHaveProperty(platform)
+    }
+  })
 
   it("缺失平台填充为全 null", () => {
     const result = sanitizePlatformQuotasMap({});
