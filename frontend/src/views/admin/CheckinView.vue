@@ -154,7 +154,7 @@ import { useAppStore } from '@/stores/app'
 const appStore = useAppStore()
 
 const enabled = ref(false)
-const rewards = ref<number[]>([0.1, 0.2, 0.3, 0.5, 1])
+const rewards = ref<number[]>([10, 20, 30, 40, 50])
 const stats = ref<CheckinStats>({
   today_users: 0,
   total_users: 0,
