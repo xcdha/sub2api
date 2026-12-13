@@ -53,19 +53,19 @@ type CheckinHistoryPage struct {
 
 // CheckinStatus is the user-facing state payload.
 type CheckinStatus struct {
-	Enabled         bool                  `json:"enabled"`
-	CheckedIn       bool                  `json:"checked_in"`
-	Date            string                `json:"date"`
-	Reward          float64               `json:"reward"`
-	NextReward      float64               `json:"next_reward"`
-	Rewards         []float64             `json:"rewards"`
-	ConsecutiveDays int                   `json:"consecutive_days"`
-	StreakDay       int                   `json:"streak_day"`
-	ProgressCount   int                   `json:"progress_count"`
-	Calendar        []CheckinCalendarDay  `json:"calendar"`
-	Month           string                `json:"month"`
-	Balance         float64               `json:"balance"`
-	Currency        string                `json:"currency"`
+	Enabled         bool                 `json:"enabled"`
+	CheckedIn       bool                 `json:"checked_in"`
+	Date            string               `json:"date"`
+	Reward          float64              `json:"reward"`
+	NextReward      float64              `json:"next_reward"`
+	Rewards         []float64            `json:"rewards"`
+	ConsecutiveDays int                  `json:"consecutive_days"`
+	StreakDay       int                  `json:"streak_day"`
+	ProgressCount   int                  `json:"progress_count"`
+	Calendar        []CheckinCalendarDay `json:"calendar"`
+	Month           string               `json:"month"`
+	Balance         float64              `json:"balance"`
+	Currency        string               `json:"currency"`
 }
 
 // CheckinResult is returned after a successful sign-in.
@@ -245,15 +245,9 @@ func (s *CheckinService) historyDates(ctx context.Context, userID int64, limit i
 func countStreak(seen map[string]bool, end time.Time) int {
 	n := 0
 	cursor := end
-	for {
-		if !seen[cursor.Format("2006-01-02")] {
-			break
-		}
+	for n <= 400 && seen[cursor.Format("2006-01-02")] {
 		n++
 		cursor = cursor.AddDate(0, 0, -1)
-		if n > 400 {
-			break
-		}
 	}
 	return n
 }
@@ -263,7 +257,7 @@ func cycleDay(consecutive int) int {
 	if consecutive <= 0 {
 		return 1
 	}
-	return ((consecutive-1)%CheckinCycleDays) + 1
+	return ((consecutive - 1) % CheckinCycleDays) + 1
 }
 
 func (s *CheckinService) monthCalendar(ctx context.Context, userID int64, month string) ([]CheckinCalendarDay, error) {

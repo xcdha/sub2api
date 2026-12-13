@@ -380,8 +380,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		RiskControlEnabled: settings[SettingKeyRiskControlEnabled] == "true",
 
 		AllowUserViewErrorRequests: settings[SettingKeyAllowUserViewErrorRequests] == "true",
-		SiteTheme:                   parseSiteThemeSettings(settings),
-		CheckinEnabled:              settings[SettingKeyCheckinEnabled] == "true",
+		SiteTheme:                  parseSiteThemeSettings(settings),
+		CheckinEnabled:             settings[SettingKeyCheckinEnabled] == "true",
 	}, nil
 }
 
@@ -656,7 +656,7 @@ type PublicSettingsInjectionPayload struct {
 	AffiliateEnabled              bool `json:"affiliate_enabled"`
 	RiskControlEnabled            bool `json:"risk_control_enabled"`
 	AllowUserViewErrorRequests    bool `json:"allow_user_view_error_requests"`
-	CheckinEnabled               bool `json:"checkin_enabled"`
+	CheckinEnabled                bool `json:"checkin_enabled"`
 }
 
 // GetPublicSettingsForInjection returns public settings in a format suitable for HTML injection.

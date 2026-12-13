@@ -450,13 +450,13 @@ type PublicSettings struct {
 
 	RiskControlEnabled bool `json:"risk_control_enabled"`
 
-	AllowUserViewErrorRequests bool `json:"allow_user_view_error_requests"`
-	CheckinEnabled bool `json:"checkin_enabled"`
-	ThemePrimary string `json:"theme_primary"`
-	ThemeNeutral string `json:"theme_neutral"`
-	ThemeRadius float64 `json:"theme_radius"`
-	ThemeFont string `json:"theme_font"`
-	ThemeDefaultMode string `json:"theme_default_mode"`
+	AllowUserViewErrorRequests bool    `json:"allow_user_view_error_requests"`
+	CheckinEnabled             bool    `json:"checkin_enabled"`
+	ThemePrimary               string  `json:"theme_primary"`
+	ThemeNeutral               string  `json:"theme_neutral"`
+	ThemeRadius                float64 `json:"theme_radius"`
+	ThemeFont                  string  `json:"theme_font"`
+	ThemeDefaultMode           string  `json:"theme_default_mode"`
 }
 
 type LoginAgreementDocument struct {
