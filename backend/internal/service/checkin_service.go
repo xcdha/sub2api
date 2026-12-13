@@ -129,7 +129,7 @@ func checkinToday() time.Time {
 
 // defaultCheckinRewards is used when the setting is missing or malformed.
 func defaultCheckinRewards() []float64 {
-	return []float64{0.10, 0.20, 0.30, 0.50, 1.00}
+	return []float64{10, 20, 30, 40, 50}
 }
 
 // normalizeRewards pads or trims to exactly CheckinCycleDays entries.
