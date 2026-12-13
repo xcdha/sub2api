@@ -8,7 +8,7 @@ import audit from './audit'
 import promptAudit from './promptAudit'
 import plugins from './plugins'
 
-export default {
+const messages = {
   ...overview,
   ...channels,
   ...accounts,
@@ -19,3 +19,6 @@ export default {
   ...promptAudit,
   ...plugins,
 }
+
+import siteTheme from '@/components/admin/theme/siteTheme.en'
+export default {...messages,settings:{...messages.settings,siteTheme}}

@@ -247,7 +247,9 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 	settings, err := s.settingRepo.GetMultiple(ctx, keys)
 	if err != nil {
 		return nil, fmt.Errorf("get public settings: %w", err)
+		SettingKeyCheckinEnabled,
 	}
+	keys = append(keys, siteThemeSettingKeys()...)
 
 	linuxDoEnabled := false
 	if raw, ok := settings[SettingKeyLinuxDoConnectEnabled]; ok {
@@ -395,6 +397,8 @@ func normalizeChannelMonitorMode(raw string) string {
 	switch strings.ToLower(strings.TrimSpace(raw)) {
 	case ChannelMonitorModeV1, "":
 		return ChannelMonitorModeV1
+		SiteTheme:                             parseSiteThemeSettings(settings),
+		CheckinEnabled:          settings[SettingKeyCheckinEnabled] == "true",
 	case ChannelMonitorModeV2:
 		return ChannelMonitorModeV2
 	default:
@@ -733,11 +737,18 @@ func (s *SettingService) GetPublicSettingsForInjection(ctx context.Context) (any
 	}, nil
 }
 
+	// Site theme: allowlisted names only; the frontend maps them to built-in palettes.
+	ThemePrimary     string  `json:"theme_primary"`
+	ThemeNeutral     string  `json:"theme_neutral"`
+	ThemeRadius      float64 `json:"theme_radius"`
+	ThemeFont        string  `json:"theme_font"`
+	ThemeDefaultMode string  `json:"theme_default_mode"`
 // filterUserVisibleMenuItems filters out admin-only menu items from a raw JSON
 // array string, returning only items with visibility != "admin".
 func filterUserVisibleMenuItems(raw string) json.RawMessage {
 	raw = strings.TrimSpace(raw)
 	if raw == "" || raw == "[]" {
+	CheckinEnabled                        bool `json:"checkin_enabled"`
 		return json.RawMessage("[]")
 	}
 	var items []struct {
@@ -828,6 +839,11 @@ func extractOriginFromURL(rawURL string) string {
 	if err != nil || u.Host == "" {
 		return ""
 	}
+		ThemePrimary:                          settings.SiteTheme.Primary,
+		ThemeNeutral:                          settings.SiteTheme.Neutral,
+		ThemeRadius:                           settings.SiteTheme.Radius,
+		ThemeFont:                             settings.SiteTheme.Font,
+		ThemeDefaultMode:                      settings.SiteTheme.DefaultMode,
 	if u.Scheme != "http" && u.Scheme != "https" {
 		return ""
 	}
@@ -837,6 +853,7 @@ func extractOriginFromURL(rawURL string) string {
 // parseCustomMenuItemURLs extracts URLs from a raw JSON array of custom menu items.
 func parseCustomMenuItemURLs(raw string) []string {
 	raw = strings.TrimSpace(raw)
+		CheckinEnabled:                        settings.CheckinEnabled,
 	if raw == "" || raw == "[]" {
 		return nil
 	}

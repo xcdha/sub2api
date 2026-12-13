@@ -1,6 +1,7 @@
 <template>
   <AppLayout>
     <div class="mx-auto max-w-6xl space-y-6">
+      <div><h1 class="text-2xl font-bold">{{ t('admin.settings.title') }}</h1><p class="mt-1 text-gray-500">{{ t('admin.settings.description') }}</p></div>
       <!-- Loading State -->
       <div v-if="loading" class="flex items-center justify-center py-12">
         <div
@@ -7558,6 +7559,19 @@
               <div>
                 <label class="input-label">
                   {{ t('admin.settings.features.affiliate.perInviteeCap') }}
+          <div class="card p-5" data-testid="settings-checkin-entry">
+            <div class="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h3 class="text-base font-semibold text-gray-900 dark:text-white">每日签到</h3>
+                <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
+                  用户每日签到领取余额奖励，支持开关与 5 天阶梯奖励配置。
+                </p>
+              </div>
+              <router-link to="/admin/checkins" class="btn btn-primary">
+                前往配置
+              </router-link>
+            </div>
+          </div>
                 </label>
                 <input
                   v-model.number="form.affiliate_rebate_per_invitee_cap"
@@ -8865,8 +8879,13 @@
           <BackupSettings />
         </div>
 
+        <!-- Tab: Appearance (site theme; the panel loads and saves on its own) -->
+        <div v-if="activeTab === 'appearance'" data-testid="settings-appearance">
+          <ThemeCustomizer />
+        </div>
+
         <!-- Save dock — sticky so long tabs never require scrolling to the end -->
-        <div v-show="activeTab !== 'backup'" class="settings-save-dock">
+        <div v-show="activeTab !== 'backup' && activeTab !== 'appearance'" class="settings-save-dock">
           <button
             type="submit"
             :disabled="saving || loadFailed"
@@ -9015,6 +9034,7 @@ import {
 } from "@/composables/useStepUp";
 import AdminAccessKeysSettings from "@/components/admin/settings/AdminAccessKeysSettings.vue";
 import TotpStepUpDialog from "@/components/auth/TotpStepUpDialog.vue";
+import ThemeCustomizer from "@/components/admin/theme/ThemeCustomizer.vue";
 import { affiliatesAPI, type AffiliateAdminEntry, type SimpleUser as AffiliateSimpleUser } from "@/api/admin/affiliates";
 import { extractApiErrorMessage, extractI18nErrorMessage } from "@/utils/apiError";
 import { formatBalanceRechargeMultiplier } from "@/utils/rechargeBonus";
@@ -9059,6 +9079,7 @@ const paymentMethodsHref = computed(() =>
 
 type SettingsTab =
   | "general"
+  | "appearance"
   | "agreement"
   | "features"
   | "security"
@@ -9070,6 +9091,7 @@ type SettingsTab =
 const activeTab = ref<SettingsTab>("general");
 const settingsTabs = [
   { key: "general" as SettingsTab, icon: "home" as const },
+  { key: "appearance" as SettingsTab, icon: "sun" as const },
   { key: "agreement" as SettingsTab, icon: "document" as const },
   { key: "features" as SettingsTab, icon: "bolt" as const },
   { key: "security" as SettingsTab, icon: "shield" as const },

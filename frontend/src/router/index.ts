@@ -277,6 +277,18 @@ const routes: RouteRecordRaw[] = [
     }
   },
   {
+    path: '/checkin',
+    name: 'DailyCheckin',
+    component: () => import('@/views/user/CheckinView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: false, title: '每日签到' }
+  },
+  {
+    path: '/admin/checkins',
+    name: 'AdminCheckins',
+    component: () => import('@/views/admin/CheckinView.vue'),
+    meta: { requiresAuth: true, requiresAdmin: true, title: '每日签到管理' }
+  },
+  {
     path: '/settings/mcp',
     name: 'MCP',
     component: () => import('@/views/user/MCPView.vue'),

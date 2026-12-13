@@ -215,6 +215,11 @@ export interface PublicSettings {
   registration_email_suffix_whitelist: string[]
   registration_email_domain_quota_enabled?: boolean
   promo_code_enabled: boolean
+  theme_primary?: string
+  theme_neutral?: string
+  theme_radius?: number
+  theme_font?: string
+  theme_default_mode?: string
   password_reset_enabled: boolean
   invitation_code_enabled: boolean
   login_agreement_enabled?: boolean
@@ -317,6 +322,7 @@ export interface Subscription {
   is_active: boolean
   created_at: string
   updated_at: string
+  checkin_enabled?: boolean
 }
 
 export interface CreateSubscriptionRequest {

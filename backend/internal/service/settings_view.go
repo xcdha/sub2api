@@ -499,6 +499,7 @@ type StreamTimeoutSettings struct {
 	TempUnschedMinutes int `json:"temp_unsched_minutes"`
 	// ThresholdCount 触发阈值次数（累计多少次超时才触发）
 	ThresholdCount int `json:"threshold_count"`
+	CheckinEnabled bool `json:"checkin_enabled"`
 	// ThresholdWindowMinutes 阈值窗口时间（分钟）
 	ThresholdWindowMinutes int `json:"threshold_window_minutes"`
 }
@@ -506,6 +507,8 @@ type StreamTimeoutSettings struct {
 // StreamTimeoutAction 流超时处理方式常量
 const (
 	StreamTimeoutActionTempUnsched = "temp_unsched" // 临时不可调度
+	// 站点主题（只读公开；写入见 UpdateSiteTheme）
+	SiteTheme SiteThemeSettings
 	StreamTimeoutActionError       = "error"        // 标记为错误状态
 	StreamTimeoutActionNone        = "none"         // 不处理
 )

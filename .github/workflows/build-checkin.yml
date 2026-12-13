@@ -1,0 +1,67 @@
+name: Build official Sub2API with check-in and appearance
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - official-main-checkin-appearance
+
+jobs:
+  build-linux-amd64:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: 9
+
+      - name: Setup Node
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: frontend/pnpm-lock.yaml
+
+      - name: Install frontend deps
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile
+
+      - name: Build frontend
+        working-directory: frontend
+        run: |
+          pnpm run build
+          ls -la ../backend/internal/web/dist | head -5
+
+      - name: Setup Go
+        uses: actions/setup-go@v6
+        with:
+          go-version-file: backend/go.mod
+          cache-dependency-path: backend/go.sum
+
+      - name: Build backend
+        working-directory: backend
+        env:
+          CGO_ENABLED: '0'
+          GOOS: linux
+          GOARCH: amd64
+        run: |
+          go build -tags embed -trimpath -ldflags "-s -w" -o ../sub2api ./cmd/server
+          ls -lh ../sub2api
+
+      - name: Package
+        run: |
+          mkdir -p out
+          cp sub2api out/
+          tar czf out/sub2api_checkin_linux_amd64.tar.gz -C out sub2api
+          sha256sum out/sub2api_checkin_linux_amd64.tar.gz | tee out/SHA256.txt
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sub2api-checkin-linux-amd64
+          path: |
+            out/sub2api_checkin_linux_amd64.tar.gz
+            out/SHA256.txt
+          retention-days: 14

@@ -99,6 +99,7 @@ export const FeatureFlags = {
     mode: 'opt-out',
     label: 'Channel Monitor',
   }),
+  checkin: defineFlag({ key: 'checkin_enabled', mode: 'opt-in', label: 'Daily Check-in' }),
   availableChannels: defineFlag({
     key: 'available_channels_enabled',
     mode: 'opt-in',
