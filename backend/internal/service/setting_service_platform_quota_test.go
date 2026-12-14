@@ -328,6 +328,16 @@ func TestGetAuthSourcePlatformQuotas_JSON(t *testing.T) {
 
 // TestUpdateSettingsWithAuthSourceDefaults_NegativeQuotaRejected 验证改动 C：
 // auth-source platform quota 含负数时，UpdateSettingsWithAuthSourceDefaults 返回 BadRequest 错误。
+func TestValidateDefaultPlatformQuotaMapRejectsUnregisteredProviders(t *testing.T) {
+	for _, platform := range []string{"mistral", "qwen", "hunyuan", "doubao", "mimo", "unknown-provider"} {
+		err := validateDefaultPlatformQuotaMap(map[string]*DefaultPlatformQuotaSetting{
+			platform: {DailyLimitUSD: floatPtrPQ(1)},
+		})
+		require.Error(t, err, "platform %q is not in the official registry", platform)
+		require.Equal(t, "INVALID_DEFAULT_PLATFORM_QUOTA", infraerrors.Reason(err))
+	}
+}
+
 func TestUpdateSettingsWithAuthSourceDefaults_NegativeQuotaRejected(t *testing.T) {
 	svc := newSettingServiceForPlatformQuotaTest(nil)
 	neg := -1.0

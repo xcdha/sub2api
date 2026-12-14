@@ -1,3 +1,6 @@
+import { readdirSync, readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 import en from '../locales/en'
@@ -44,16 +47,29 @@ function collectStaticSourceKeys(source: string): string[] {
   return [...keys]
 }
 
-function sourceKeys(): string[] {
-  const sourceFiles = import.meta.glob('../../**/*.{ts,vue}', {
-    query: '?raw',
-    import: 'default',
-    eager: true
-  }) as Record<string, string>
+function collectProductionSources(directory: string): string[] {
+  const sources: string[] = []
 
-  return Object.entries(sourceFiles)
-    .filter(([path]) => !path.includes('/__tests__/') && !/\.(spec|test)\.ts$/.test(path))
-    .flatMap(([, source]) => collectStaticSourceKeys(source))
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = resolve(directory, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name !== '__tests__') {
+        sources.push(...collectProductionSources(path))
+      }
+      continue
+    }
+
+    if (/\.(ts|vue)$/.test(entry.name) && !/\.(spec|test)\.ts$/.test(entry.name)) {
+      sources.push(readFileSync(path, 'utf8'))
+    }
+  }
+
+  return sources
+}
+
+function sourceKeys(): string[] {
+  const sourceRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../..')
+  return collectProductionSources(sourceRoot).flatMap(collectStaticSourceKeys)
 }
 
 function missingKeys(usedKeys: string[], availableKeys: Set<string>): string[] {
