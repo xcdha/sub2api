@@ -749,8 +749,11 @@ export interface SystemSettings {
   // Available Channels feature switch
   available_channels_enabled: boolean;
 
-  // Subscription feature switch (user sidebar "My Subscriptions" entry)
+  // Subscription sales and new purchases
   subscription_enabled: boolean;
+  purchases_enabled: boolean;
+  my_subscriptions_visible: boolean;
+  my_orders_enabled: boolean;
 
   // Model Plaza feature switches + description
   model_plaza_enabled: boolean;
@@ -1063,6 +1066,9 @@ export interface UpdateSettingsRequest {
 
   // Subscription feature switch
   subscription_enabled?: boolean;
+  purchases_enabled?: boolean;
+  my_subscriptions_visible?: boolean;
+  my_orders_enabled?: boolean;
 
   // Model Plaza feature switches + description
   model_plaza_enabled?: boolean;

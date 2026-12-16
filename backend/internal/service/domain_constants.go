@@ -551,14 +551,20 @@ const (
 	// sidebar entry is hidden. Defaults to false (opt-in feature).
 	SettingKeyAvailableChannelsEnabled = "available_channels_enabled"
 
-	// SettingKeySubscriptionEnabled is a DB-backed soft switch for the user-facing
-	// subscription surface: sidebar entries, purchase-page subscription tab, header
-	// progress badge, usage billing-type filter and the /subscriptions route. When
-	// false users can no longer buy or browse subscriptions from the UI; the
-	// subscriptions API, existing subscription billing and admin subscription
-	// management are unaffected. Together with BALANCE_PAYMENT_DISABLED it forms the
-	// admin "site billing mode" selector. Defaults to true (opt-out feature).
+	// SettingKeySubscriptionEnabled controls subscription sales in the selected
+	// billing mode. Users retain access to their existing subscriptions.
 	SettingKeySubscriptionEnabled = "subscription_enabled"
+
+	// SettingKeyPurchasesEnabled gates new orders. Existing orders, subscriptions
+	// and the saved billing mode are independent of this opt-out switch.
+	SettingKeyPurchasesEnabled = "purchases_enabled"
+
+	// SettingKeyMySubscriptionsVisible controls the personal sidebar entry only.
+	// Existing installations keep the entry unless it is explicitly hidden.
+	SettingKeyMySubscriptionsVisible = "my_subscriptions_visible"
+
+	// SettingKeyMyOrdersEnabled controls access to the personal order-history page.
+	SettingKeyMyOrdersEnabled = "my_orders_enabled"
 
 	// SettingKeyModelPlazaEnabled is a DB-backed soft switch for the Model Plaza page
 	// (public group/model pricing showcase). When false: the plaza endpoint returns 404

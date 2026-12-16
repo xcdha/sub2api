@@ -391,6 +391,9 @@ func (h *SettingHandler) GetSettings(c *gin.Context) {
 
 		AvailableChannelsEnabled: settings.AvailableChannelsEnabled,
 		SubscriptionEnabled:      settings.SubscriptionEnabled,
+		PurchasesEnabled:         settings.PurchasesEnabled,
+		MySubscriptionsVisible:   settings.MySubscriptionsVisible,
+		MyOrdersEnabled:          settings.MyOrdersEnabled,
 
 		ModelPlazaEnabled:       settings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:   settings.ModelPlazaRequireAuth,

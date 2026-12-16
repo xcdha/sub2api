@@ -40,6 +40,27 @@ describe('FeatureFlags.subscription', () => {
   })
 })
 
+describe('FeatureFlags.myOrders', () => {
+  it('defaults to hidden and follows its explicit setting', () => {
+    expect(FeatureFlags.myOrders.key).toBe('my_orders_enabled')
+    expect(FeatureFlags.myOrders.mode).toBe('opt-in')
+    expect(resolveFeatureFlag(null, FeatureFlags.myOrders)).toBe(false)
+    expect(resolveFeatureFlag({ purchases_enabled: false }, FeatureFlags.myOrders)).toBe(false)
+    expect(resolveFeatureFlag({ my_orders_enabled: false, payment_enabled: true, payment_balance_disabled: true }, FeatureFlags.myOrders)).toBe(false)
+    expect(resolveFeatureFlag({ my_orders_enabled: true, payment_enabled: false, payment_balance_disabled: true }, FeatureFlags.myOrders)).toBe(true)
+  })
+})
+
+describe('FeatureFlags.mySubscriptions', () => {
+  it('keeps the personal entry visible on older sites and respects an explicit opt-out', () => {
+    const flag = FeatureFlags.mySubscriptions
+    expect(resolveFeatureFlag(null, flag)).toBe(true)
+    expect(resolveFeatureFlag({ purchases_enabled: false, subscription_enabled: false }, flag)).toBe(true)
+    expect(resolveFeatureFlag({ my_subscriptions_visible: false, subscription_enabled: true }, flag)).toBe(false)
+    expect(resolveFeatureFlag({ my_subscriptions_visible: true, subscription_enabled: false }, flag)).toBe(true)
+  })
+})
+
 describe('resolveFeatureFlag', () => {
   beforeEach(() => {
     setActivePinia(createPinia())

@@ -50,6 +50,12 @@ export default {
           title: '站点类型',
           description: '决定用户端提供哪些购买方式。默认「充值 & 订阅」。',
           label: '购买方式',
+          purchases: '启用充值和订阅购买',
+          purchasesHint: '关闭后隐藏购买入口并停止新下单。「我的订单」由下方独立开关控制。',
+          mySubscriptions: '显示「我的订阅」入口',
+          mySubscriptionsHint: '仅控制侧栏入口，关闭后已开通的订阅仍可正常使用。',
+          myOrders: '开放「我的订单」页面',
+          myOrdersHint: '独立于购买方式。关闭后隐藏入口，直接访问 /orders 只显示未开启提示，历史订单仍会保留。',
           options: {
             rechargeAndSubscription: '充值 & 订阅',
             rechargeOnly: '仅充值',
@@ -57,8 +63,8 @@ export default {
           },
           hints: {
             rechargeAndSubscription: '用户端同时提供余额充值与订阅套餐。',
-            rechargeOnly: '用户端隐藏「我的订阅」、购买页订阅套餐、顶栏订阅进度与用量页「计费类型」筛选，直接访问「我的订阅」会跳回仪表盘；管理端侧边栏同时隐藏「订阅管理」入口（页面仍可通过地址访问）。已有订阅的计费与兑换码发放的订阅不受影响。',
-            subscriptionOnly: '用户端购买页只保留订阅套餐，侧边栏入口显示为「订阅」，余额充值下单会被拒绝；兑换码、返利等余额入账不受影响。',
+            rechargeOnly: '仅开放余额充值。「我的订阅」可查看已有套餐，暂停购买和续费。',
+            subscriptionOnly: '仅开放订阅购买和续费，暂停余额充值。兑换码和返利不受影响。',
           },
         },
         modelPlaza: {

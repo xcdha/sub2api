@@ -92,8 +92,9 @@
         </div>
         <!-- Actions -->
         <div class="flex gap-3">
-          <button class="btn btn-secondary flex-1" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
-          <button class="btn btn-primary flex-1" @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}</button>
+          <button v-if="showPurchase" class="btn btn-secondary flex-1" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+          <button v-if="showOrders" class="btn btn-primary flex-1" @click="router.push('/orders')">{{ t('payment.result.viewOrders') }}</button>
+          <button v-else-if="!showPurchase" class="btn btn-secondary flex-1" @click="router.push('/home')">{{ t('payment.result.backToHome') }}</button>
         </div>
       </template>
     </div>
@@ -104,6 +105,9 @@
 import { ref, computed, onBeforeUnmount, onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { canPurchase } from '@/utils/siteBillingMode'
+import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
+import { useAppStore } from '@/stores/app'
 import OrderStatusBadge from '@/components/payment/OrderStatusBadge.vue'
 import {
   PAYMENT_RECOVERY_STORAGE_KEY,
@@ -122,6 +126,9 @@ const i18n = useI18n()
 const { t } = i18n
 const route = useRoute()
 const router = useRouter()
+const appStore = useAppStore()
+const showPurchase = computed(() => canPurchase(appStore.cachedPublicSettings))
+const showOrders = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.myOrders))
 const paymentStore = usePaymentStore()
 const authStore = useAuthStore()
 

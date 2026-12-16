@@ -283,8 +283,14 @@ export interface PublicSettings {
   /** When true, user monitor hides the user ranking tab and /users payload. */
   channel_monitor_hide_user_ranking?: boolean
   available_channels_enabled: boolean
-  /** When false, the whole user-facing subscription surface is hidden. Default true. */
+  /** Controls subscription sales and renewals. Existing subscriptions remain accessible. */
   subscription_enabled: boolean
+  /** Whether users can create new orders. Existing orders and subscriptions are unaffected. */
+  purchases_enabled: boolean
+  /** Whether the personal sidebar shows the My Subscriptions entry. Defaults to true. */
+  my_subscriptions_visible: boolean
+  /** Personal order history is available only when explicitly enabled. */
+  my_orders_enabled: boolean
   /** Mirrors payment config BALANCE_PAYMENT_DISABLED; true = balance top-up closed (subscription-only site). */
   payment_balance_disabled: boolean
   model_plaza_enabled: boolean

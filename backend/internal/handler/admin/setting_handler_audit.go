@@ -588,6 +588,15 @@ func diffSettings(before *service.SystemSettings, after *service.SystemSettings,
 	if before.SubscriptionEnabled != after.SubscriptionEnabled {
 		changed = append(changed, "subscription_enabled")
 	}
+	if before.PurchasesEnabled != after.PurchasesEnabled {
+		changed = append(changed, "purchases_enabled")
+	}
+	if before.MySubscriptionsVisible != after.MySubscriptionsVisible {
+		changed = append(changed, service.SettingKeyMySubscriptionsVisible)
+	}
+	if before.MyOrdersEnabled != after.MyOrdersEnabled {
+		changed = append(changed, service.SettingKeyMyOrdersEnabled)
+	}
 	if before.ModelPlazaEnabled != after.ModelPlazaEnabled {
 		changed = append(changed, "model_plaza_enabled")
 	}

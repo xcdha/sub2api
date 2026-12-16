@@ -145,6 +145,8 @@ func (h *PaymentHandler) GetCheckoutInfo(c *gin.Context) {
 		GlobalMin:                     limitsResp.GlobalMin,
 		GlobalMax:                     limitsResp.GlobalMax,
 		Plans:                         planList,
+		PurchasesEnabled:              cfg.Enabled && cfg.PurchasesEnabled,
+		SubscriptionEnabled:           cfg.SubscriptionEnabled,
 		BalanceDisabled:               cfg.BalanceDisabled,
 		BalanceRechargeMultiplier:     cfg.BalanceRechargeMultiplier,
 		SubscriptionUSDToCNYRate:      cfg.SubscriptionUSDToCNYRate,
@@ -165,6 +167,8 @@ type checkoutInfoResponse struct {
 	GlobalMin                     float64                         `json:"global_min"`
 	GlobalMax                     float64                         `json:"global_max"`
 	Plans                         []checkoutPlan                  `json:"plans"`
+	PurchasesEnabled              bool                            `json:"purchases_enabled"`
+	SubscriptionEnabled           bool                            `json:"subscription_enabled"`
 	BalanceDisabled               bool                            `json:"balance_disabled"`
 	BalanceRechargeMultiplier     float64                         `json:"balance_recharge_multiplier"`
 	SubscriptionUSDToCNYRate      float64                         `json:"subscription_usd_to_cny_rate"`
@@ -338,10 +342,29 @@ func applyWeChatPaymentResumeClaims(req *CreateOrderRequest, claims *service.WeC
 	return nil
 }
 
+// Only the personal history page uses this gate. In-progress payments still need
+// their own status, verification and cancellation endpoints.
+func (h *PaymentHandler) requireMyOrders(c *gin.Context) (middleware2.AuthSubject, bool) {
+	subject, ok := requireAuth(c)
+	if !ok {
+		return subject, false
+	}
+	enabled, err := h.configService.IsMyOrdersEnabled(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return subject, false
+	}
+	if !enabled {
+		response.ErrorFrom(c, infraerrors.Forbidden("MY_ORDERS_DISABLED", "personal order history is disabled"))
+		return subject, false
+	}
+	return subject, true
+}
+
 // GetMyOrders returns the authenticated user's orders.
 // GET /api/v1/payment/orders/my
 func (h *PaymentHandler) GetMyOrders(c *gin.Context) {
-	subject, ok := requireAuth(c)
+	subject, ok := h.requireMyOrders(c)
 	if !ok {
 		return
 	}
@@ -439,6 +462,10 @@ func (h *PaymentHandler) RequestRefund(c *gin.Context) {
 
 // GetRefundEligibleProviders returns provider instance IDs that allow user refund.
 func (h *PaymentHandler) GetRefundEligibleProviders(c *gin.Context) {
+	if _, ok := h.requireMyOrders(c); !ok {
+		return
+	}
+
 	ids, err := h.configService.GetUserRefundEligibleInstanceIDs(c.Request.Context())
 	if err != nil {
 		response.ErrorFrom(c, err)

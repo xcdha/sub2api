@@ -12,6 +12,9 @@ const verifyOrderPublic = vi.hoisted(() => vi.fn())
 const resolveOrderPublicByResumeToken = vi.hoisted(() => vi.fn())
 const refreshUser = vi.hoisted(() => vi.fn())
 
+const publicSettings = vi.hoisted(() => ({ payment_enabled: true, my_orders_enabled: true }))
+vi.mock('@/stores/app', () => ({ useAppStore: () => ({ cachedPublicSettings: publicSettings }) }))
+
 vi.mock('vue-router', async () => {
   const actual = await vi.importActual<typeof import('vue-router')>('vue-router')
   return {
@@ -93,6 +96,7 @@ const recoverySnapshotFactory = (resumeToken: string) => ({
 describe('PaymentResultView', () => {
   beforeEach(() => {
     routeState.query = {}
+    publicSettings.my_orders_enabled = true
     routerPush.mockReset()
     pollOrderStatus.mockReset()
     verifyOrder.mockReset()
@@ -105,6 +109,17 @@ describe('PaymentResultView', () => {
 
   afterEach(() => {
     vi.useRealTimers()
+  })
+
+  it.each([true, false])('keeps the payment result available with history enabled=%s', async enabled => {
+    publicSettings.my_orders_enabled = enabled
+    routeState.query = { resume_token: 'test-result' }
+    resolveOrderPublicByResumeToken.mockResolvedValueOnce({ data: orderFactory('COMPLETED') })
+    const wrapper = mount(PaymentResultView, { global: { stubs: { OrderStatusBadge: true } } })
+    await flushPromises()
+    expect(wrapper.text()).toContain('payment.result.success')
+    expect(wrapper.text().includes('payment.result.viewOrders')).toBe(enabled)
+    wrapper.unmount()
   })
 
   it('renders a pending state instead of a failure state when the restored order is still pending', async () => {

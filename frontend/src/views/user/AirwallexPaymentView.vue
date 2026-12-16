@@ -11,7 +11,7 @@
         </div>
         <h3 class="text-lg font-semibold text-gray-900 dark:text-white">{{ t('payment.airwallexLoadFailed') }}</h3>
         <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">{{ errorMessage }}</p>
-        <button class="btn btn-primary mt-6" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+        <button class="btn btn-primary mt-6" @click="router.push(returnLink.path)">{{ t(returnLink.label) }}</button>
       </div>
 
       <div v-else class="card p-6">
@@ -25,9 +25,11 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { paymentReturnLink } from '@/utils/siteBillingMode'
+import { useAppStore } from '@/stores/app'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import {
@@ -39,6 +41,8 @@ import {
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const appStore = useAppStore()
+const returnLink = computed(() => paymentReturnLink(appStore.cachedPublicSettings))
 
 const loading = ref(true)
 const errorMessage = ref('')

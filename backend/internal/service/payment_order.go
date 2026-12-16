@@ -36,6 +36,9 @@ func (s *PaymentService) CreateOrder(ctx context.Context, req CreateOrderRequest
 	if !cfg.Enabled {
 		return nil, infraerrors.Forbidden("PAYMENT_DISABLED", "payment system is disabled")
 	}
+	if !cfg.PurchasesEnabled {
+		return nil, infraerrors.Forbidden("PURCHASES_DISABLED", "new purchases are disabled")
+	}
 	plan, err := s.validateOrderInput(ctx, req, cfg)
 	if err != nil {
 		return nil, err
@@ -127,6 +130,9 @@ func (s *PaymentService) validateOrderInput(ctx context.Context, req CreateOrder
 			return nil, infraerrors.Forbidden("BALANCE_PAYMENT_DISABLED", "balance recharge has been disabled")
 		}
 	case payment.OrderTypeSubscription:
+		if !cfg.SubscriptionEnabled {
+			return nil, infraerrors.Forbidden("SUBSCRIPTION_PAYMENT_DISABLED", "subscription purchases are disabled")
+		}
 		return s.validateSubOrder(ctx, req)
 	default:
 		return nil, infraerrors.BadRequest("INVALID_ORDER_TYPE", "unsupported order type")

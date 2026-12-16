@@ -350,8 +350,11 @@ type UpdateSettingsRequest struct {
 	// Available Channels feature switch (user-facing)
 	AvailableChannelsEnabled *bool `json:"available_channels_enabled"`
 
-	// Subscription feature switch (user-facing subscription surface; see SettingKeySubscriptionEnabled)
-	SubscriptionEnabled *bool `json:"subscription_enabled"`
+	// Billing options and personal menu visibility. Omitted flags keep their stored values.
+	SubscriptionEnabled    *bool `json:"subscription_enabled"`
+	PurchasesEnabled       *bool `json:"purchases_enabled"`
+	MySubscriptionsVisible *bool `json:"my_subscriptions_visible"`
+	MyOrdersEnabled        *bool `json:"my_orders_enabled"`
 
 	// Model Plaza feature switches + description
 	ModelPlazaEnabled     *bool   `json:"model_plaza_enabled"`
@@ -1984,6 +1987,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 			}
 			return previousSettings.SubscriptionEnabled
 		}(),
+		PurchasesEnabled:       boolValueOrDefault(req.PurchasesEnabled, previousSettings.PurchasesEnabled),
+		MySubscriptionsVisible: boolValueOrDefault(req.MySubscriptionsVisible, previousSettings.MySubscriptionsVisible),
+		MyOrdersEnabled:        boolValueOrDefault(req.MyOrdersEnabled, previousSettings.MyOrdersEnabled),
 		ModelPlazaEnabled: func() bool {
 			if req.ModelPlazaEnabled != nil {
 				return *req.ModelPlazaEnabled
@@ -2443,6 +2449,9 @@ func (h *SettingHandler) UpdateSettings(c *gin.Context) {
 
 		AvailableChannelsEnabled: updatedSettings.AvailableChannelsEnabled,
 		SubscriptionEnabled:      updatedSettings.SubscriptionEnabled,
+		PurchasesEnabled:         updatedSettings.PurchasesEnabled,
+		MySubscriptionsVisible:   updatedSettings.MySubscriptionsVisible,
+		MyOrdersEnabled:          updatedSettings.MyOrdersEnabled,
 
 		ModelPlazaEnabled:       updatedSettings.ModelPlazaEnabled,
 		ModelPlazaRequireAuth:   updatedSettings.ModelPlazaRequireAuth,

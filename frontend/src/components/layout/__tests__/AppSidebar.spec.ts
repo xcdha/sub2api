@@ -64,9 +64,13 @@ describe('AppSidebar header styles', () => {
 })
 
 describe('AppSidebar subscription feature flag', () => {
-  it('gates the My Subscriptions entry behind the subscription public-settings flag', () => {
-    expect(componentSource).toContain('const flagSubscription = makeSidebarFlag(FeatureFlags.subscription)')
-    expect(componentSource).toMatch(/path: '\/subscriptions'[^\n]*featureFlag: flagSubscription/)
+  it('keeps existing subscriptions accessible independently of new orders', () => {
+    const subscriptions = componentSource.split('\n').find(line => line.includes("path: '/subscriptions'"))
+    expect(subscriptions).toContain('nav.mySubscriptions')
+    expect(subscriptions).toContain('featureFlag: flagMySubscriptions')
+    expect(componentSource).toContain('const flagMySubscriptions = makeSidebarFlag(FeatureFlags.mySubscriptions)')
+    expect(componentSource).toMatch(/path: '\/purchase'[^\n]*featureFlag: flagPurchase/)
+    expect(componentSource).toMatch(/path: '\/orders'[^\n]*featureFlag: flagOrderHistory/)
   })
 
   it('also hides the admin Subscription Management entry on recharge-only sites', () => {
@@ -74,10 +78,20 @@ describe('AppSidebar subscription feature flag', () => {
   })
 
   it('derives the purchase entry label from the site billing mode', () => {
-    expect(componentSource).toContain("import { resolveSiteBillingMode } from '@/utils/siteBillingMode'")
+    expect(componentSource).toContain("import { canPurchase, resolveSiteBillingMode } from '@/utils/siteBillingMode'")
     expect(componentSource).toMatch(/case 'recharge_only':\s*return t\('nav\.recharge'\)/)
     expect(componentSource).toMatch(/case 'subscription_only':\s*return t\('nav\.subscribe'\)/)
     expect(componentSource).toMatch(/path: '\/purchase'[^\n]*label: purchaseNavLabel\.value/)
+  })
+})
+
+describe('AppSidebar check-in icons', () => {
+  it('uses distinct calendar/checklist icons for check-in entries and keeps redemption on the gift icon', () => {
+    expect(componentSource).toContain('const CheckinIcon = {')
+    expect(componentSource).toContain('const CheckinManagementIcon = {')
+    expect(componentSource).toMatch(/path: '\/checkin'[^\n]*icon: CheckinIcon/)
+    expect(componentSource).toMatch(/path: '\/admin\/checkins'[^\n]*icon: CheckinManagementIcon/)
+    expect(componentSource).toMatch(/path: '\/redeem'[^\n]*icon: GiftIcon/)
   })
 })
 

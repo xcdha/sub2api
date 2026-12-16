@@ -287,6 +287,12 @@ export default {
 
   // Payment System
   payment: {
+    myOrdersDisabledTitle: 'My Orders is not enabled',
+    myOrdersDisabledDescription: 'Your orders are still on file. Contact the site administrator if you need to check a payment.',
+    myOrdersRefreshSetting: 'Check again',
+    myOrdersStillClosed: 'Checked just now. Order history is still disabled.',
+    myOrdersCheckFailed: 'Could not check order history availability',
+    myOrdersCheckFailedHint: 'Check your connection or try again later.',
     title: 'Recharge / Subscription',
     amountLabel: 'Amount',
     paymentAmount: 'Payment Amount',
@@ -379,6 +385,7 @@ export default {
       requestRefund: 'Request Refund',
     },
     result: {
+      title: 'Payment result',
       success: 'Payment Successful',
       subscriptionSuccess: 'Subscription Successful',
       processing: 'Payment Processing',
@@ -386,6 +393,7 @@ export default {
       failed: 'Payment Failed',
       backToRecharge: 'Back to Recharge',
       viewOrders: 'View Orders',
+      backToHome: 'Back to home',
     },
     currentBalance: 'Current Balance',
     groupFallback: 'Group #{id}',
@@ -427,6 +435,8 @@ export default {
       alipayMobileUnavailable: 'This page could not hand off to Alipay.',
       alipayMobileOpenHint: 'Allow the current page to open the Alipay app, or retry from the system browser.',
       // Structured error codes (reason strings from backend ApplicationError)
+      PURCHASES_DISABLED: 'Top-ups, subscriptions and renewals are disabled.',
+      SUBSCRIPTION_PAYMENT_DISABLED: 'Subscription purchases and renewals are disabled.',
       PAYMENT_DISABLED: 'Payment system is disabled.',
       USER_INACTIVE: 'Your account is disabled.',
       BALANCE_PAYMENT_DISABLED: 'Balance recharge has been disabled.',

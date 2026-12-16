@@ -7126,6 +7126,19 @@
 
 	        <!-- Tab: Features (功能开关) -->
         <div v-show="activeTab === 'features'" class="space-y-6">
+        <div class="card p-5" data-testid="settings-checkin-entry">
+          <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <h3 class="text-base font-semibold text-gray-900 dark:text-white">每日签到</h3>
+              <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
+                用户每日签到领取余额奖励，支持开关与 5 天阶梯奖励配置。
+              </p>
+            </div>
+            <router-link to="/admin/checkins" class="btn btn-primary">
+              前往配置
+            </router-link>
+          </div>
+        </div>
 
         <div class="card">
           <div class="border-b border-gray-100 px-6 py-4 dark:border-dark-700">
@@ -7350,23 +7363,79 @@
               {{ t('admin.settings.features.siteBillingMode.description') }}
             </p>
           </div>
-          <div class="space-y-5 p-6">
-            <div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div class="space-y-2 p-6">
+            <div
+              class="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 sm:gap-4"
+              data-testid="site-billing-controls"
+            >
+              <span class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                {{ t('admin.settings.features.siteBillingMode.label') }}
+              </span>
+              <Select
+                v-if="form.purchases_enabled"
+                class="w-full min-w-0 max-w-[14rem] justify-self-end"
+                data-testid="site-billing-mode"
+                :aria-label="t('admin.settings.features.siteBillingMode.label')"
+                aria-describedby="site-billing-mode-hint"
+                :modelValue="siteBillingMode"
+                :options="siteBillingModeOptions"
+                @update:modelValue="siteBillingMode = $event as SiteBillingMode"
+              />
+              <Toggle
+                v-model="form.purchases_enabled"
+                class="col-start-3 justify-self-end"
+                data-testid="purchases-toggle"
+                :aria-label="t('admin.settings.features.siteBillingMode.purchases')"
+                aria-describedby="purchases-hint"
+              />
+            </div>
+            <p id="purchases-hint" class="text-xs text-gray-500 dark:text-gray-400">
+              {{ t('admin.settings.features.siteBillingMode.purchasesHint') }}
+            </p>
+            <p v-if="form.purchases_enabled" id="site-billing-mode-hint" class="text-xs text-gray-500 dark:text-gray-400">
+              {{ siteBillingModeHint }}
+            </p>
+            <div
+              class="flex items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-dark-700"
+              data-testid="my-subscriptions-visibility-control"
+            >
               <div class="min-w-0">
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">
-                  {{ t('admin.settings.features.siteBillingMode.label') }}
+                <label for="my-subscriptions-visible" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.siteBillingMode.mySubscriptions') }}
                 </label>
-                <p class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                  {{ siteBillingModeHint }}
+                <p id="my-subscriptions-visibility-hint" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.siteBillingMode.mySubscriptionsHint') }}
                 </p>
               </div>
-              <div class="w-full shrink-0 sm:w-56">
-                <Select
-                  :modelValue="siteBillingMode"
-                  :options="siteBillingModeOptions"
-                  @update:modelValue="siteBillingMode = $event as SiteBillingMode"
-                />
+              <Toggle
+                id="my-subscriptions-visible"
+                v-model="form.my_subscriptions_visible"
+                class="shrink-0"
+                data-testid="my-subscriptions-visible-toggle"
+                :aria-label="t('admin.settings.features.siteBillingMode.mySubscriptions')"
+                aria-describedby="my-subscriptions-visibility-hint"
+              />
+            </div>
+            <div
+              class="flex items-center justify-between gap-4 border-t border-gray-100 pt-4 dark:border-dark-700"
+              data-testid="my-orders-visibility-control"
+            >
+              <div class="min-w-0">
+                <label for="my-orders-enabled" class="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {{ t('admin.settings.features.siteBillingMode.myOrders') }}
+                </label>
+                <p id="my-orders-hint" class="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                  {{ t('admin.settings.features.siteBillingMode.myOrdersHint') }}
+                </p>
               </div>
+              <Toggle
+                id="my-orders-enabled"
+                v-model="form.my_orders_enabled"
+                class="shrink-0"
+                data-testid="my-orders-enabled-toggle"
+                :aria-label="t('admin.settings.features.siteBillingMode.myOrders')"
+                aria-describedby="my-orders-hint"
+              />
             </div>
           </div>
         </div>
@@ -7559,19 +7628,6 @@
               <div>
                 <label class="input-label">
                   {{ t('admin.settings.features.affiliate.perInviteeCap') }}
-          <div class="card p-5" data-testid="settings-checkin-entry">
-            <div class="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h3 class="text-base font-semibold text-gray-900 dark:text-white">每日签到</h3>
-                <p class="mt-1 text-sm text-gray-500 dark:text-dark-400">
-                  用户每日签到领取余额奖励，支持开关与 5 天阶梯奖励配置。
-                </p>
-              </div>
-              <router-link to="/admin/checkins" class="btn btn-primary">
-                前往配置
-              </router-link>
-            </div>
-          </div>
                 </label>
                 <input
                   v-model.number="form.affiliate_rebate_per_invitee_cap"
@@ -10046,8 +10102,11 @@ const form = reactive<SettingsForm>({
   channel_monitor_hide_user_ranking: false,
   // Available Channels feature switch
   available_channels_enabled: false,
-  // Subscription feature switch (user sidebar "My Subscriptions" entry)
+  // Switching off purchases preserves the current billing mode.
   subscription_enabled: true,
+  purchases_enabled: true,
+  my_subscriptions_visible: true,
+  my_orders_enabled: false,
   // Model Plaza feature switches + description
   model_plaza_enabled: false,
   model_plaza_require_auth: false,
@@ -11781,8 +11840,11 @@ async function saveSettings() {
       channel_monitor_hide_user_ranking: Boolean(form.channel_monitor_hide_user_ranking),
       // Available Channels feature switch
       available_channels_enabled: form.available_channels_enabled,
-      // Subscription feature switch
+      // Subscription sales and new purchases
       subscription_enabled: form.subscription_enabled,
+      purchases_enabled: form.purchases_enabled,
+      my_subscriptions_visible: form.my_subscriptions_visible,
+      my_orders_enabled: form.my_orders_enabled,
       // Model Plaza feature switches + description
       model_plaza_enabled: form.model_plaza_enabled,
       model_plaza_require_auth: form.model_plaza_require_auth,

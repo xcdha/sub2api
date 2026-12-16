@@ -480,6 +480,7 @@ const baseSettingsResponse = {
   antigravity_user_agent_version: "",
   openai_codex_user_agent: "",
   payment_enabled: true,
+  my_orders_enabled: false,
   payment_min_amount: 1,
   payment_max_amount: 10000,
   payment_daily_limit: 50000,
@@ -751,6 +752,129 @@ describe("admin SettingsView payment visible method controls", () => {
       ],
     }));
     wrapper.unmount();
+  });
+
+  it("keeps the purchase switch beside the selector and remembers the mode across saves", async () => {
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("#settings-tab-features").trigger("click");
+    const row = wrapper.get('[data-testid="site-billing-controls"]');
+    const toggle = row.get<HTMLInputElement>('[data-testid="purchases-toggle"]');
+    const select = '[data-testid="site-billing-mode"]';
+    expect(toggle.element.checked).toBe(true);
+    expect(row.element.lastElementChild).toBe(toggle.element);
+    const ordersToggle = wrapper.get<HTMLInputElement>('[data-testid="my-orders-enabled-toggle"]');
+    expect(ordersToggle.element.checked).toBe(false);
+    await row.get(select).setValue("subscription_only");
+    await toggle.setValue(false);
+    expect(row.find(select).exists()).toBe(false);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      payment_enabled: true, purchases_enabled: false, subscription_enabled: true, payment_balance_disabled: true,
+      my_orders_enabled: false,
+    }));
+    expect(fetchPublicSettings).toHaveBeenCalledWith(true);
+    expect(row.find(select).exists()).toBe(false);
+    await toggle.setValue(true);
+    expect(row.get<HTMLSelectElement>(select).element.value).toBe("subscription_only");
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({ purchases_enabled: true, my_orders_enabled: false }));
+    wrapper.unmount();
+  });
+
+  it("saves My Subscriptions independently of disabled purchases and reloads the saved value", async () => {
+    const settings = {
+      ...baseSettingsResponse,
+      payment_enabled: true,
+      purchases_enabled: false,
+      subscription_enabled: false,
+      payment_balance_disabled: false,
+    };
+    getSettings.mockResolvedValueOnce(settings);
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("#settings-tab-features").trigger("click");
+    const selector = '[data-testid="my-subscriptions-visible-toggle"]';
+    const visibility = wrapper.get<HTMLInputElement>(selector);
+    const purchases = wrapper.get<HTMLInputElement>('[data-testid="purchases-toggle"]');
+    expect(visibility.element.checked).toBe(true);
+    expect(purchases.element.checked).toBe(false);
+    expect(wrapper.find('[data-testid="site-billing-mode"]').exists()).toBe(false);
+    expect(purchases.element.compareDocumentPosition(visibility.element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await visibility.setValue(false);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      purchases_enabled: false, my_subscriptions_visible: false, subscription_enabled: false,
+      payment_enabled: true, payment_balance_disabled: false,
+    }));
+    expect(fetchPublicSettings).toHaveBeenCalledWith(true);
+    const saved = await updateSettings.mock.results[0].value;
+    wrapper.unmount();
+
+    getSettings.mockResolvedValueOnce(saved);
+    const reopened = mountView();
+    await flushPromises();
+    await reopened.get("#settings-tab-features").trigger("click");
+    const restored = reopened.get<HTMLInputElement>(selector);
+    expect(restored.element.checked).toBe(false);
+    await reopened.get('[data-testid="purchases-toggle"]').setValue(true);
+    await reopened.get('[data-testid="site-billing-mode"]').setValue("subscription_only");
+    expect(restored.element.checked).toBe(false);
+    await restored.setValue(true);
+    await reopened.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      purchases_enabled: true, my_subscriptions_visible: true, subscription_enabled: true,
+      payment_enabled: true, payment_balance_disabled: true,
+    }));
+    reopened.unmount();
+  });
+
+  it("loads a saved off switch without showing the purchase dropdown", async () => {
+    getSettings.mockResolvedValueOnce({ ...baseSettingsResponse, purchases_enabled: false });
+    const wrapper = mountView();
+    await flushPromises();
+    expect(wrapper.get<HTMLInputElement>('[data-testid="purchases-toggle"]').element.checked).toBe(false);
+    expect(wrapper.find('[data-testid="site-billing-mode"]').exists()).toBe(false);
+    const ordersToggle = wrapper.get<HTMLInputElement>('[data-testid="my-orders-enabled-toggle"]');
+    expect(ordersToggle.element.checked).toBe(false);
+    await ordersToggle.setValue(true);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      my_orders_enabled: true, purchases_enabled: false,
+    }));
+    wrapper.unmount();
+  });
+
+  it("saves the My Orders switch independently from billing mode and shows the saved off value", async () => {
+    getSettings.mockResolvedValueOnce({
+      ...baseSettingsResponse, payment_enabled: true, purchases_enabled: true,
+      subscription_enabled: false, payment_balance_disabled: false, my_orders_enabled: true,
+    });
+    const wrapper = mountView();
+    await flushPromises();
+    await wrapper.get("#settings-tab-features").trigger("click");
+    const ordersToggle = wrapper.get<HTMLInputElement>('[data-testid="my-orders-enabled-toggle"]');
+    await ordersToggle.setValue(false);
+    await wrapper.get("form").trigger("submit.prevent");
+    await flushPromises();
+    expect(updateSettings).toHaveBeenLastCalledWith(expect.objectContaining({
+      my_orders_enabled: false, purchases_enabled: true, subscription_enabled: false,
+      payment_enabled: true, payment_balance_disabled: false,
+    }));
+    const saved = await updateSettings.mock.results[0].value;
+    wrapper.unmount();
+
+    getSettings.mockResolvedValueOnce(saved);
+    const reopened = mountView();
+    await flushPromises();
+    await reopened.get("#settings-tab-features").trigger("click");
+    expect(reopened.get<HTMLInputElement>('[data-testid="my-orders-enabled-toggle"]').element.checked).toBe(false);
+    reopened.unmount();
   });
 
   it("submits the compact home page toggle", async () => {

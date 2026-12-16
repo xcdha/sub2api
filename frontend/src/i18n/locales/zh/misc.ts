@@ -311,6 +311,12 @@ export default {
 
   // Payment System
   payment: {
+    myOrdersDisabledTitle: '我的订单暂未开启',
+    myOrdersDisabledDescription: '历史订单仍会保留。如需核对付款记录，请联系站点管理员。',
+    myOrdersRefreshSetting: '重新检查',
+    myOrdersStillClosed: '已检查，订单查询仍未开启。',
+    myOrdersCheckFailed: '暂时无法获取订单查询状态',
+    myOrdersCheckFailedHint: '请检查网络连接，或稍后再试。',
     title: '充值/订阅',
     amountLabel: '充值金额',
     paymentAmount: '支付金额',
@@ -403,6 +409,7 @@ export default {
       requestRefund: '申请退款',
     },
     result: {
+      title: '支付结果',
       success: '支付成功',
       subscriptionSuccess: '订阅成功',
       processing: '支付处理中',
@@ -410,6 +417,7 @@ export default {
       failed: '支付失败',
       backToRecharge: '返回充值',
       viewOrders: '查看订单',
+      backToHome: '返回首页',
     },
     currentBalance: '当前余额',
     groupFallback: '分组 #{id}',
@@ -451,6 +459,8 @@ export default {
       alipayMobileUnavailable: '当前页面未成功跳转到支付宝。',
       alipayMobileOpenHint: '请允许当前页面打开支付宝 App，或改用系统浏览器重新发起支付。',
       // Structured error codes (reason strings from backend ApplicationError)
+      PURCHASES_DISABLED: '充值、订阅购买和续费已关闭',
+      SUBSCRIPTION_PAYMENT_DISABLED: '订阅购买和续费已关闭',
       PAYMENT_DISABLED: '支付系统已关闭',
       USER_INACTIVE: '账号已被禁用',
       BALANCE_PAYMENT_DISABLED: '余额充值功能已关闭',

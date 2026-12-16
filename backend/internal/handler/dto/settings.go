@@ -325,9 +325,11 @@ type SystemSettings struct {
 	// Available Channels feature switch (user-facing aggregate view)
 	AvailableChannelsEnabled bool `json:"available_channels_enabled"`
 
-	// Subscription feature switch: gates the whole user-facing subscription surface
-	// (sidebar entries, purchase-page subscription tab, header badge, /subscriptions route).
-	SubscriptionEnabled bool `json:"subscription_enabled"`
+	// Billing options and independent personal subscription menu visibility.
+	SubscriptionEnabled    bool `json:"subscription_enabled"`
+	PurchasesEnabled       bool `json:"purchases_enabled"`
+	MySubscriptionsVisible bool `json:"my_subscriptions_visible"`
+	MyOrdersEnabled        bool `json:"my_orders_enabled"`
 
 	// Model Plaza feature (public group/model pricing showcase)
 	ModelPlazaEnabled       bool   `json:"model_plaza_enabled"`
@@ -440,7 +442,10 @@ type PublicSettings struct {
 
 	AvailableChannelsEnabled bool `json:"available_channels_enabled"`
 
-	SubscriptionEnabled bool `json:"subscription_enabled"`
+	SubscriptionEnabled    bool `json:"subscription_enabled"`
+	PurchasesEnabled       bool `json:"purchases_enabled"`
+	MySubscriptionsVisible bool `json:"my_subscriptions_visible"`
+	MyOrdersEnabled        bool `json:"my_orders_enabled"`
 
 	ModelPlazaEnabled       bool `json:"model_plaza_enabled"`
 	ModelPlazaRequireAuth   bool `json:"model_plaza_require_auth"`

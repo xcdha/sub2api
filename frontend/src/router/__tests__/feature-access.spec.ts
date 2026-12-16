@@ -8,6 +8,7 @@ type NavigationGuard = (
 
 const routerHarness = vi.hoisted(() => ({
   guard: null as NavigationGuard | null,
+  routes: [] as Array<{ path: string; meta?: Record<string, unknown> }>,
 }))
 
 const authStore = vi.hoisted(() => ({
@@ -24,8 +25,10 @@ const appStore = vi.hoisted(() => ({
   publicSettingsLoaded: false,
   cachedPublicSettings: null as null | {
     payment_enabled?: boolean
+    purchases_enabled?: boolean
     risk_control_enabled?: boolean
     subscription_enabled?: boolean
+    my_orders_enabled?: boolean
     custom_menu_items?: []
   },
   fetchPublicSettings: vi.fn(),
@@ -33,13 +36,14 @@ const appStore = vi.hoisted(() => ({
 
 vi.mock('vue-router', () => ({
   createWebHistory: vi.fn(() => ({})),
-  createRouter: vi.fn(() => ({
-    beforeEach: vi.fn((guard: NavigationGuard) => {
-      routerHarness.guard = guard
-    }),
-    afterEach: vi.fn(),
-    onError: vi.fn(),
-  })),
+  createRouter: vi.fn(({ routes }) => {
+    routerHarness.routes = routes
+    return {
+      beforeEach: vi.fn((guard: NavigationGuard) => { routerHarness.guard = guard }),
+      afterEach: vi.fn(),
+      onError: vi.fn(),
+    }
+  }),
 }))
 
 vi.mock('@/stores/auth', () => ({
@@ -143,7 +147,7 @@ describe('feature route guard', () => {
   it.each([
     ['payment', { requiresPayment: true }, '/purchase'],
     ['risk control', { requiresRiskControl: true }, '/admin/risk-control'],
-    ['subscription', { requiresSubscription: true }, '/subscriptions'],
+    ['purchases', { requiresPurchases: true }, '/purchase'],
   ])('does not treat a failed %s settings load as explicitly disabled', async (_name, meta, path) => {
     authStore.isAdmin = meta.requiresRiskControl === true
     appStore.fetchPublicSettings.mockResolvedValue(null)
@@ -164,7 +168,7 @@ describe('feature route guard', () => {
       { risk_control_enabled: false },
       '/admin/settings',
     ],
-    ['subscription', { requiresSubscription: true }, { subscription_enabled: false }, '/dashboard'],
+    ['purchases', { requiresPurchases: true }, { purchases_enabled: false }, '/dashboard'],
   ])('redirects when loaded settings explicitly disable %s', async (_name, meta, settings, target) => {
     authStore.isAdmin = meta.requiresRiskControl === true
     appStore.cachedPublicSettings = settings
@@ -179,7 +183,7 @@ describe('feature route guard', () => {
   })
 })
 
-describe('subscription route guard (opt-out flag)', () => {
+describe('purchase and history routes', () => {
   beforeEach(() => {
     authStore.isAdmin = false
     authStore.isSimpleMode = false
@@ -188,25 +192,40 @@ describe('subscription route guard (opt-out flag)', () => {
   })
 
   it.each([
-    ['missing key', {}],
-    ['explicit true', { subscription_enabled: true }],
-  ])('lets /subscriptions through when the flag is %s', async (_name, settings) => {
-    appStore.cachedPublicSettings = settings
-
-    const { navigation, next } = runGuard({ requiresSubscription: true }, '/subscriptions')
+    ['/subscriptions', {}],
+    ['/payment/qrcode', { requiresPayment: true }],
+  ] as const)('keeps %s accessible with new purchases off', async (path, meta) => {
+    appStore.cachedPublicSettings = { payment_enabled: true, purchases_enabled: false, subscription_enabled: false, my_orders_enabled: false }
+    const { navigation, next } = runGuard(meta, path)
     await navigation
+    expect(next).toHaveBeenCalledWith()
+  })
 
+  it.each([false, true])('keeps the real /orders route in place with my_orders_enabled=%s', async enabled => {
+    const meta = routerHarness.routes.find(route => route.path === '/orders')?.meta
+    expect(meta).toMatchObject({ requiresAuth: true, requiresMyOrdersSettings: true })
+    appStore.publicSettingsLoaded = false
+    appStore.cachedPublicSettings = null
+    const deferred = createDeferred<{ my_orders_enabled: boolean; payment_enabled: boolean }>()
+    appStore.fetchPublicSettings.mockImplementation(async () => {
+      appStore.cachedPublicSettings = await deferred.promise
+      appStore.publicSettingsLoaded = true
+      return appStore.cachedPublicSettings
+    })
+    const { navigation, next } = runGuard(meta!, '/orders')
+    await vi.waitFor(() => expect(appStore.fetchPublicSettings).toHaveBeenCalledOnce())
+    expect(next).not.toHaveBeenCalled()
+    deferred.resolve({ my_orders_enabled: enabled, payment_enabled: false })
+    await navigation
     expect(next).toHaveBeenCalledOnce()
     expect(next).toHaveBeenCalledWith()
   })
 
-  it('sends admins to the admin dashboard when subscriptions are disabled', async () => {
+  it('blocks an admin opening checkout directly when new purchases are off', async () => {
     authStore.isAdmin = true
-    appStore.cachedPublicSettings = { subscription_enabled: false }
-
-    const { navigation, next } = runGuard({ requiresSubscription: true }, '/subscriptions')
+    appStore.cachedPublicSettings = { payment_enabled: true, purchases_enabled: false }
+    const { navigation, next } = runGuard({ requiresPayment: true, requiresPurchases: true }, '/purchase')
     await navigation
-
     expect(next).toHaveBeenCalledWith('/admin/dashboard')
   })
 })

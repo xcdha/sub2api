@@ -434,6 +434,9 @@ func (s *SettingService) buildSystemSettingsUpdates(ctx context.Context, setting
 
 	// Subscription feature switch
 	updates[SettingKeySubscriptionEnabled] = strconv.FormatBool(settings.SubscriptionEnabled)
+	updates[SettingKeyPurchasesEnabled] = strconv.FormatBool(settings.PurchasesEnabled)
+	updates[SettingKeyMySubscriptionsVisible] = strconv.FormatBool(settings.MySubscriptionsVisible)
+	updates[SettingKeyMyOrdersEnabled] = strconv.FormatBool(settings.MyOrdersEnabled)
 
 	// Model plaza feature switches + description
 	updates[SettingKeyModelPlazaEnabled] = strconv.FormatBool(settings.ModelPlazaEnabled)

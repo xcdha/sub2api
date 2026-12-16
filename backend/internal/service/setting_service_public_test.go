@@ -243,8 +243,7 @@ func TestSettingService_GetPublicSettings_FallsBackToConfigForWeChatOAuthCapabil
 	require.False(t, settings.WeChatOAuthMobileEnabled)
 }
 
-// subscription_enabled gates the user-facing "My Subscriptions" sidebar entry and
-// is opt-out: only an explicit "false" hides it.
+// Subscription purchases are opt-out on existing sites.
 func TestSettingService_GetPublicSettings_SubscriptionEnabledOnlyExplicitFalseDisables(t *testing.T) {
 	cases := []struct {
 		name   string
@@ -279,6 +278,72 @@ func TestSettingService_GetPublicSettingsForInjection_MirrorsSubscriptionEnabled
 		payload, ok := raw.(*PublicSettingsInjectionPayload)
 		require.True(t, ok)
 		require.Equal(t, value == "true", payload.SubscriptionEnabled, "value=%q", value)
+	}
+}
+
+func TestMyOrdersEnabledPublicSettingsAndInjection(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{"", false}, {"invalid", false}, {"false", false}, {"true", true}} {
+		values := map[string]string{SettingKeyPurchasesEnabled: "false", SettingKeyMySubscriptionsVisible: "false"}
+		if tc.value != "" {
+			values[SettingKeyMyOrdersEnabled] = tc.value
+		}
+		svc := NewSettingService(&settingPublicRepoStub{values: values}, &config.Config{})
+		settings, err := svc.GetPublicSettings(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, tc.want, settings.MyOrdersEnabled)
+		require.False(t, settings.PurchasesEnabled)
+		require.False(t, settings.MySubscriptionsVisible)
+
+		raw, err := svc.GetPublicSettingsForInjection(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, tc.want, raw.(*PublicSettingsInjectionPayload).MyOrdersEnabled)
+	}
+}
+
+func TestMySubscriptionsVisiblePublicSettingsAndInjection(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{"", true}, {"false", false}, {"true", true}} {
+		values := map[string]string{SettingKeyPurchasesEnabled: "false", SettingKeySubscriptionEnabled: "false"}
+		if tc.value != "" {
+			values[SettingKeyMySubscriptionsVisible] = tc.value
+		}
+		svc := NewSettingService(&settingPublicRepoStub{values: values}, &config.Config{})
+		settings, err := svc.GetPublicSettings(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, tc.want, settings.MySubscriptionsVisible)
+		require.False(t, settings.PurchasesEnabled)
+		require.False(t, settings.SubscriptionEnabled)
+
+		raw, err := svc.GetPublicSettingsForInjection(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, tc.want, raw.(*PublicSettingsInjectionPayload).MySubscriptionsVisible)
+	}
+}
+
+func TestPurchasesPublicSettingsAndInjection(t *testing.T) {
+	for _, tc := range []struct {
+		value string
+		want  bool
+	}{{"", true}, {"false", false}, {"true", true}} {
+		values := map[string]string{SettingPaymentEnabled: "true", SettingKeySubscriptionEnabled: "true"}
+		if tc.value != "" {
+			values[SettingKeyPurchasesEnabled] = tc.value
+		}
+		svc := NewSettingService(&settingPublicRepoStub{values: values}, &config.Config{})
+		settings, err := svc.GetPublicSettings(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, tc.want, settings.PurchasesEnabled)
+		require.True(t, settings.PaymentEnabled)
+		require.True(t, settings.SubscriptionEnabled)
+
+		raw, err := svc.GetPublicSettingsForInjection(context.Background())
+		require.NoError(t, err)
+		require.Equal(t, tc.want, raw.(*PublicSettingsInjectionPayload).PurchasesEnabled)
 	}
 }
 

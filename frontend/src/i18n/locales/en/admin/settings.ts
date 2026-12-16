@@ -50,6 +50,12 @@ export default {
           title: 'Site Billing Mode',
           description: 'Controls which purchase options users see. Defaults to "Recharge & Subscription".',
           label: 'Purchase options',
+          purchases: 'Enable purchases',
+          purchasesHint: 'Turn off to hide checkout and stop new orders. My Orders is controlled by its own switch below.',
+          mySubscriptions: 'Show “My Subscriptions” entry',
+          mySubscriptionsHint: 'Only controls the sidebar entry. Existing subscriptions stay active when the entry is hidden.',
+          myOrders: 'Enable the “My Orders” page',
+          myOrdersHint: 'Independent of purchase options. When off, the menu entry is hidden and /orders shows a notice. Order records are retained.',
           options: {
             rechargeAndSubscription: 'Recharge & Subscription',
             rechargeOnly: 'Recharge only',
@@ -57,8 +63,8 @@ export default {
           },
           hints: {
             rechargeAndSubscription: 'Users can both top up their balance and buy subscription plans.',
-            rechargeOnly: 'Hides "My Subscriptions", the purchase-page subscription tab, the header subscription badge and the usage billing-type filter; direct visits to "My Subscriptions" return to the dashboard. The admin sidebar also hides the "Subscription Management" entry (the page stays reachable by URL). Existing subscription billing and redeem-code subscriptions are unaffected.',
-            subscriptionOnly: 'The purchase page only offers subscription plans and the sidebar entry reads "Subscription"; balance top-up orders are rejected. Redeem codes, affiliate payouts and other balance credits are unaffected.',
+            rechargeOnly: 'Allow balance top-ups only. Users can view their subscriptions but cannot buy or renew plans.',
+            subscriptionOnly: 'Allow plan purchases and renewals only. Redeem codes and affiliate credits still work.',
           },
         },
         modelPlaza: {

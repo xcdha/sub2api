@@ -1,6 +1,42 @@
 <template>
   <AppLayout>
-    <div class="space-y-4">
+    <section
+      v-if="!myOrdersEnabled"
+      class="card relative isolate overflow-hidden px-5 py-12 text-center sm:py-16"
+      data-testid="my-orders-disabled-panel"
+      aria-labelledby="order-access-title"
+    >
+      <div aria-hidden="true" class="pointer-events-none absolute inset-x-0 top-0 -z-10 h-48 bg-gradient-to-b from-primary-50/70 to-transparent dark:from-primary-900/15" />
+      <div class="mx-auto flex max-w-sm flex-col items-center">
+        <div aria-hidden="true" class="relative mb-6 flex h-20 w-20 items-center justify-center rounded-3xl border border-primary-100 bg-white text-primary-600 shadow-sm dark:border-primary-800/50 dark:bg-dark-800 dark:text-primary-400">
+          <Icon name="document" size="xl" />
+          <span class="absolute -bottom-1.5 -right-1.5 flex h-9 w-9 items-center justify-center rounded-xl bg-primary-600 text-white ring-4 ring-white dark:ring-dark-900">
+            <Icon name="lock" size="sm" :stroke-width="2" />
+          </span>
+        </div>
+        <h2 id="order-access-title" class="text-xl font-semibold tracking-tight text-gray-900 dark:text-white">
+          {{ settingsUnavailable ? t('payment.myOrdersCheckFailed') : t('payment.myOrdersDisabledTitle') }}
+        </h2>
+        <p class="mt-2 text-sm leading-6 text-gray-500 dark:text-gray-400">
+          {{ settingsUnavailable ? t('payment.myOrdersCheckFailedHint') : t('payment.myOrdersDisabledDescription') }}
+        </p>
+        <button
+          type="button"
+          class="btn btn-secondary mt-6"
+          data-testid="my-orders-refresh-settings"
+          :disabled="refreshingOrdersSetting"
+          :aria-busy="refreshingOrdersSetting"
+          @click="refreshMyOrdersSetting"
+        >
+          <Icon name="refresh" size="sm" aria-hidden="true" :class="{ 'animate-spin': refreshingOrdersSetting }" />
+          {{ refreshingOrdersSetting ? t('common.loading') : t('payment.myOrdersRefreshSetting') }}
+        </button>
+        <p v-if="checkedAndClosed" role="status" class="mt-3 text-xs text-gray-500 dark:text-gray-400">
+          {{ t('payment.myOrdersStillClosed') }}
+        </p>
+      </div>
+    </section>
+    <div v-else class="space-y-4">
       <!-- Filters -->
       <div class="card p-4">
         <div class="flex flex-wrap items-center gap-3">
@@ -9,7 +45,7 @@
             <button @click="fetchOrders" :disabled="loading" class="btn btn-secondary" :title="t('common.refresh')">
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
             </button>
-            <button class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+            <button v-if="canPurchase(appStore.cachedPublicSettings)" class="btn btn-primary" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
           </div>
         </div>
       </div>
@@ -42,7 +78,7 @@
     </div>
 
     <!-- Cancel Confirm Dialog -->
-    <BaseDialog :show="!!cancelTargetId" :title="t('payment.orders.cancel')" width="narrow" @close="cancelTargetId = null">
+    <BaseDialog v-if="myOrdersEnabled" :show="!!cancelTargetId" :title="t('payment.orders.cancel')" width="narrow" @close="cancelTargetId = null">
       <p class="text-sm text-gray-600 dark:text-gray-300">{{ t('payment.confirmCancel') }}</p>
       <template #footer>
         <div class="flex justify-end gap-3">
@@ -53,7 +89,7 @@
     </BaseDialog>
 
     <!-- Refund Dialog -->
-    <BaseDialog :show="!!refundTarget" :title="t('payment.orders.requestRefund')" @close="refundTarget = null">
+    <BaseDialog v-if="myOrdersEnabled" :show="!!refundTarget" :title="t('payment.orders.requestRefund')" @close="refundTarget = null">
       <div v-if="refundTarget" class="space-y-4">
         <div class="rounded-xl bg-gray-50 p-4 dark:bg-dark-800">
           <div class="flex justify-between text-sm">
@@ -81,12 +117,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { useAppStore } from '@/stores'
+import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
+import { canPurchase } from '@/utils/siteBillingMode'
 import { paymentAPI } from '@/api/payment'
-import { extractI18nErrorMessage } from '@/utils/apiError'
+import { extractApiErrorCode, extractI18nErrorMessage } from '@/utils/apiError'
 import type { PaymentOrder } from '@/types/payment'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Pagination from '@/components/common/Pagination.vue'
@@ -98,6 +136,11 @@ import OrderTable from '@/components/payment/OrderTable.vue'
 const { t } = useI18n()
 const router = useRouter()
 const appStore = useAppStore()
+const myOrdersEnabled = computed(() => resolveFeatureFlag(appStore.cachedPublicSettings, FeatureFlags.myOrders))
+const refreshingOrdersSetting = ref(false)
+const checkFailed = ref(false)
+const checkedAndClosed = ref(false)
+const settingsUnavailable = computed(() => checkFailed.value || !appStore.cachedPublicSettings)
 
 const loading = ref(false)
 const actionLoading = ref(false)
@@ -108,6 +151,8 @@ const cancelTargetId = ref<number | null>(null)
 const refundTarget = ref<PaymentOrder | null>(null)
 const refundReason = ref('')
 const pagination = reactive({ page: 1, page_size: 20, total: 0 })
+let orderRequestGeneration = 0
+let eligibilityGeneration = 0
 
 const statusFilters = computed(() => [
   { value: '', label: t('common.all') },
@@ -117,7 +162,32 @@ const statusFilters = computed(() => [
   { value: 'REFUNDED', label: t('payment.status.refunded') },
 ])
 
+async function refreshMyOrdersSetting() {
+  if (refreshingOrdersSetting.value) return
+  refreshingOrdersSetting.value = true
+  checkedAndClosed.value = false
+  try {
+    const settings = await appStore.fetchPublicSettings(true)
+    checkFailed.value = !settings
+    checkedAndClosed.value = !!settings && !myOrdersEnabled.value
+  } catch {
+    checkFailed.value = true
+  } finally {
+    refreshingOrdersSetting.value = false
+  }
+}
+
+// A tab can have older public settings than the order API. Revoke access locally
+// as soon as either of the page's requests reports the switch was turned off.
+function handleOrdersDisabled(err: unknown): boolean {
+  if (extractApiErrorCode(err) !== 'MY_ORDERS_DISABLED') return false
+  if (appStore.cachedPublicSettings) appStore.cachedPublicSettings.my_orders_enabled = false
+  return true
+}
+
 async function fetchOrders() {
+  if (!myOrdersEnabled.value) return
+  const requestGeneration = ++orderRequestGeneration
   loading.value = true
   try {
     const res = await paymentAPI.getMyOrders({
@@ -125,12 +195,15 @@ async function fetchOrders() {
       page_size: pagination.page_size,
       status: currentFilter.value || undefined,
     })
+    if (!myOrdersEnabled.value || requestGeneration !== orderRequestGeneration) return
     orders.value = res.data.items || []
     pagination.total = res.data.total || 0
   } catch (err: unknown) {
-    appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+    if (myOrdersEnabled.value && requestGeneration === orderRequestGeneration && !handleOrdersDisabled(err)) {
+      appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
+    }
   } finally {
-    loading.value = false
+    if (requestGeneration === orderRequestGeneration) loading.value = false
   }
 }
 
@@ -140,7 +213,7 @@ function handlePageSizeChange(size: number) { pagination.page_size = size; pagin
 function handleCancel(orderId: number) { cancelTargetId.value = orderId }
 
 async function confirmCancel() {
-  if (!cancelTargetId.value) return
+  if (!myOrdersEnabled.value || !cancelTargetId.value) return
   actionLoading.value = true
   try {
     await paymentAPI.cancelOrder(cancelTargetId.value)
@@ -157,7 +230,7 @@ async function confirmCancel() {
 function openRefundDialog(order: PaymentOrder) { refundTarget.value = order; refundReason.value = '' }
 
 async function confirmRefund() {
-  if (!refundTarget.value || !refundReason.value.trim()) return
+  if (!myOrdersEnabled.value || !refundTarget.value || !refundReason.value.trim()) return
   actionLoading.value = true
   try {
     await paymentAPI.requestRefund(refundTarget.value.id, { reason: refundReason.value.trim() })
@@ -179,11 +252,36 @@ function canRequestRefund(order: PaymentOrder): boolean {
 }
 
 async function loadRefundEligibility() {
+  if (!myOrdersEnabled.value) return
+  const generation = ++eligibilityGeneration
   try {
     const res = await paymentAPI.getRefundEligibleProviders()
+    if (generation !== eligibilityGeneration || !myOrdersEnabled.value) return
     refundEligibleProviders.value = new Set(res.data.provider_instance_ids || [])
-  } catch { /* ignore — default to hiding refund button */ }
+  } catch (err) {
+    // Other errors leave the refund button hidden.
+    if (generation === eligibilityGeneration) handleOrdersDisabled(err)
+  }
 }
 
-onMounted(() => { fetchOrders(); loadRefundEligibility() })
+watch(myOrdersEnabled, (enabled) => {
+  if (enabled) {
+    checkFailed.value = false
+    checkedAndClosed.value = false
+    void fetchOrders()
+    void loadRefundEligibility()
+    return
+  }
+  orderRequestGeneration++
+  eligibilityGeneration++
+  orders.value = []
+  refundEligibleProviders.value.clear()
+  currentFilter.value = ''
+  pagination.page = 1
+  pagination.total = 0
+  loading.value = false
+  cancelTargetId.value = null
+  refundTarget.value = null
+  refundReason.value = ''
+}, { immediate: true })
 </script>

@@ -125,6 +125,21 @@ export const FeatureFlags = {
     mode: 'opt-out',
     label: 'Payment',
   }),
+  purchases: defineFlag({
+    key: 'purchases_enabled',
+    mode: 'opt-out',
+    label: 'New Purchases',
+  }),
+  mySubscriptions: defineFlag({
+    key: 'my_subscriptions_visible',
+    mode: 'opt-out',
+    label: 'My Subscriptions Menu',
+  }),
+  myOrders: defineFlag({
+    key: 'my_orders_enabled',
+    mode: 'opt-in',
+    label: 'My Orders Page',
+  }),
   riskControl: defineFlag({
     key: 'risk_control_enabled',
     mode: 'opt-in',

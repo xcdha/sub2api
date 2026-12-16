@@ -187,6 +187,101 @@ func TestUpdateSettingsValidatesTencentCaptchaAppIDWhenEnabledFlagIsOmitted(t *t
 	require.Contains(t, rec.Body.String(), "positive integer")
 }
 
+func TestUpdateSettingsMyOrdersEnabled(t *testing.T) {
+	h, repo := newStepUpSwitchTestHandler(t, map[string]string{
+		service.SettingPaymentEnabled:            "true",
+		service.SettingKeyPurchasesEnabled:       "false",
+		service.SettingKeySubscriptionEnabled:    "true",
+		service.SettingBalancePayDisabled:        "true",
+		service.SettingKeyMySubscriptionsVisible: "false",
+	})
+	for _, tc := range []struct {
+		payload map[string]any
+		want    string
+	}{
+		{map[string]any{"site_name": "Shop"}, "false"},
+		{map[string]any{"my_orders_enabled": true}, "true"},
+		{map[string]any{"site_name": "Updated"}, "true"},
+		{map[string]any{"my_orders_enabled": false}, "false"},
+	} {
+		rec := doUpdateSettings(t, h, tc.payload, nil)
+		require.Equal(t, http.StatusOK, rec.Code)
+		require.Contains(t, rec.Body.String(), `"my_orders_enabled":`+tc.want)
+		require.Equal(t, tc.want, repo.values[service.SettingKeyMyOrdersEnabled])
+		require.Equal(t, "true", repo.values[service.SettingPaymentEnabled])
+		require.Equal(t, "false", repo.values[service.SettingKeyPurchasesEnabled])
+		require.Equal(t, "true", repo.values[service.SettingKeySubscriptionEnabled])
+		require.Equal(t, "true", repo.values[service.SettingBalancePayDisabled])
+		require.Equal(t, "false", repo.values[service.SettingKeyMySubscriptionsVisible])
+	}
+}
+
+func TestDiffSettingsMyOrdersEnabled(t *testing.T) {
+	changed := diffSettings(&service.SystemSettings{}, &service.SystemSettings{MyOrdersEnabled: true}, nil, nil, UpdateSettingsRequest{})
+	require.Equal(t, []string{service.SettingKeyMyOrdersEnabled}, changed)
+}
+
+func TestUpdateSettingsMySubscriptionsVisible(t *testing.T) {
+	h, repo := newStepUpSwitchTestHandler(t, map[string]string{
+		service.SettingPaymentEnabled:         "true",
+		service.SettingKeySubscriptionEnabled: "false",
+		service.SettingKeyPurchasesEnabled:    "false",
+		service.SettingBalancePayDisabled:     "false",
+	})
+	for _, tc := range []struct {
+		payload   map[string]any
+		visible   string
+		purchases string
+	}{
+		{map[string]any{"site_name": "Shop"}, "true", "false"},
+		{map[string]any{"my_subscriptions_visible": false}, "false", "false"},
+		{map[string]any{"purchases_enabled": true}, "false", "true"},
+		{map[string]any{"my_subscriptions_visible": true}, "true", "true"},
+		{map[string]any{"purchases_enabled": false}, "true", "false"},
+	} {
+		rec := doUpdateSettings(t, h, tc.payload, nil)
+		require.Equal(t, http.StatusOK, rec.Code)
+		require.Contains(t, rec.Body.String(), `"my_subscriptions_visible":`+tc.visible)
+		require.Equal(t, tc.visible, repo.values[service.SettingKeyMySubscriptionsVisible])
+		require.Equal(t, tc.purchases, repo.values[service.SettingKeyPurchasesEnabled])
+		require.Equal(t, "true", repo.values[service.SettingPaymentEnabled])
+		require.Equal(t, "false", repo.values[service.SettingKeySubscriptionEnabled])
+		require.Equal(t, "false", repo.values[service.SettingBalancePayDisabled])
+	}
+}
+
+func TestDiffSettingsMySubscriptionsVisible(t *testing.T) {
+	before := &service.SystemSettings{MySubscriptionsVisible: true}
+	after := &service.SystemSettings{MySubscriptionsVisible: false}
+	changed := diffSettings(before, after, nil, nil, UpdateSettingsRequest{})
+	require.Equal(t, []string{service.SettingKeyMySubscriptionsVisible}, changed)
+}
+
+func TestUpdateSettingsPurchasesIndependentlyOfPaymentAndBillingMode(t *testing.T) {
+	h, repo := newStepUpSwitchTestHandler(t, map[string]string{
+		service.SettingPaymentEnabled:         "true",
+		service.SettingKeySubscriptionEnabled: "true",
+		service.SettingBalancePayDisabled:     "true",
+	})
+	for _, tc := range []struct {
+		payload map[string]any
+		want    string
+	}{
+		{map[string]any{"site_name": "Shop"}, "true"},
+		{map[string]any{"purchases_enabled": false}, "false"},
+		{map[string]any{"site_name": "Shop 2"}, "false"},
+		{map[string]any{"purchases_enabled": true}, "true"},
+	} {
+		rec := doUpdateSettings(t, h, tc.payload, nil)
+		require.Equal(t, http.StatusOK, rec.Code)
+		require.Contains(t, rec.Body.String(), `"purchases_enabled":`+tc.want)
+		require.Equal(t, tc.want, repo.values[service.SettingKeyPurchasesEnabled])
+		require.Equal(t, "true", repo.values[service.SettingPaymentEnabled])
+		require.Equal(t, "true", repo.values[service.SettingKeySubscriptionEnabled])
+		require.Equal(t, "true", repo.values[service.SettingBalancePayDisabled])
+	}
+}
+
 // subscription_enabled is an opt-out switch: an explicit false is written as-is,
 // and a later payload that omits the field keeps the stored value.
 func TestUpdateSettingsSubscriptionEnabledIsWritableAndKeptWhenOmitted(t *testing.T) {

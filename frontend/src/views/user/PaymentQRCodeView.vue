@@ -13,7 +13,7 @@
       </p>
       <div v-if="expired" class="text-center">
         <p class="text-lg font-medium text-red-500">{{ t('payment.qr.expired') }}</p>
-        <button class="btn btn-primary mt-4" @click="router.push('/purchase')">{{ t('payment.result.backToRecharge') }}</button>
+        <button class="btn btn-primary mt-4" @click="router.push(returnLink.path)">{{ t(returnLink.label) }}</button>
       </div>
       <div v-else class="text-center">
         <p class="text-sm text-gray-500 dark:text-gray-400">{{ qrUrl ? t('payment.qr.expiresIn') : t('payment.qr.payInNewWindowHint') }}</p>
@@ -36,6 +36,7 @@
 import { ref, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
+import { paymentReturnLink } from '@/utils/siteBillingMode'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import { usePaymentStore } from '@/stores/payment'
 import { paymentAPI } from '@/api/payment'
@@ -51,6 +52,7 @@ const route = useRoute()
 const router = useRouter()
 const paymentStore = usePaymentStore()
 const appStore = useAppStore()
+const returnLink = computed(() => paymentReturnLink(appStore.cachedPublicSettings))
 
 const qrCanvas = ref<HTMLCanvasElement | null>(null)
 const qrUrl = ref('')
@@ -177,7 +179,7 @@ async function handleCancel() {
   try {
     await paymentAPI.cancelOrder(orderId.value)
     cleanup()
-    router.push('/purchase')
+    router.push(returnLink.value.path)
   } catch (err: unknown) {
     appStore.showError(extractI18nErrorMessage(err, t, 'payment.errors', t('common.error')))
   } finally {

@@ -50,16 +50,21 @@ declare module 'vue-router' {
     requiresPayment?: boolean
 
     /**
+     * Load the public My Orders feature setting before rendering; the page shows its disabled state inline.
+     */
+    requiresMyOrdersSettings?: boolean
+
+    /**
      * 是否要求风控中心功能开关已启用
      * @default false
      */
     requiresRiskControl?: boolean
 
     /**
-     * 是否要求订阅功能开关（subscription_enabled，opt-out）未被显式关闭
+     * 是否要求允许新下单（不影响查看已有订阅和订单）
      * @default false
      */
-    requiresSubscription?: boolean
+    requiresPurchases?: boolean
 
     /**
      * i18n key for the page title

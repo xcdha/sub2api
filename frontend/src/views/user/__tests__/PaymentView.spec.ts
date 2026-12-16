@@ -832,6 +832,26 @@ describe('PaymentView subscription feature flag', () => {
       .filter((text) => text === 'payment.tabTopUp' || text === 'payment.tabSubscribe')
   }
 
+  it('removes purchase controls when the setting changes while checkout is open', async () => {
+    const wrapper = await mountSubscriptionPlanList(2)
+    appStoreState.setPublicSettings({ payment_enabled: true, purchases_enabled: false })
+    await flushPromises()
+    expect(tabLabels(wrapper)).toEqual([])
+    expect(wrapper.findAllComponents(SubscriptionPlanCard)).toHaveLength(0)
+    expect(wrapper.text()).toContain('payment.billingUnavailable')
+    expect(wrapper.text()).not.toContain('payment.rechargeAccount')
+    wrapper.unmount()
+  })
+
+  it('ignores a renewal link when checkout is disabled despite a stale public setting', async () => {
+    appStoreState.setPublicSettings({ payment_enabled: true, purchases_enabled: true })
+    const wrapper = await mountSubscriptionConfirm({ checkout: { purchases_enabled: false } })
+    expect(wrapper.text()).toContain('payment.billingUnavailable')
+    expect(wrapper.text()).not.toContain('payment.confirmSubscription')
+    expect(createOrder).not.toHaveBeenCalled()
+    wrapper.unmount()
+  })
+
   it('keeps the top-up / subscribe switcher when subscription_enabled is absent (opt-out default)', async () => {
     const wrapper = await mountSubscriptionPlanList(2)
 

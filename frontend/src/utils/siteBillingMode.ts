@@ -3,7 +3,7 @@ import { FeatureFlags, resolveFeatureFlag } from '@/utils/featureFlags'
 
 /**
  * 站点计费模式（后台「站点类型」单选），由两个后端开关派生：
- * - `subscription_enabled`（opt-out，缺省视为开启）：用户端订阅面（侧边栏、购买页订阅 tab、顶栏徽章、/subscriptions）
+ * - `subscription_enabled`（opt-out，缺省视为开启）：允许购买和续费订阅，不影响查看已有订阅
  * - `payment_balance_disabled`（strict true）：支付配置里的 BALANCE_PAYMENT_DISABLED，关闭余额充值下单
  *
  * 两者都关闭是接口层可表达但 UI 不提供的组合，这里归为「仅充值」；后台选择器保存时会把余额充值重新打开。
@@ -26,6 +26,20 @@ export const SITE_BILLING_MODE_I18N_KEYS: Record<SiteBillingMode, string> = {
 export interface BillingModeSettings {
   subscription_enabled?: boolean
   payment_balance_disabled?: boolean
+}
+
+/** The purchase entry requires at least one available mode. */
+export function canPurchase(settings: Partial<PublicSettings> | null | undefined): boolean {
+  return resolveFeatureFlag(settings, FeatureFlags.payment) &&
+    resolveFeatureFlag(settings, FeatureFlags.purchases) &&
+    (settings?.payment_balance_disabled !== true || resolveFeatureFlag(settings, FeatureFlags.subscription))
+}
+
+/** Payment pages must never offer a link to a disabled order list. */
+export function paymentReturnLink(settings: Partial<PublicSettings> | null | undefined) {
+  if (canPurchase(settings)) return { path: '/purchase', label: 'payment.result.backToRecharge' }
+  if (resolveFeatureFlag(settings, FeatureFlags.myOrders)) return { path: '/orders', label: 'payment.result.viewOrders' }
+  return { path: '/home', label: 'payment.result.backToHome' }
 }
 
 export function resolveSiteBillingMode(settings: BillingModeSettings | null | undefined): SiteBillingMode {

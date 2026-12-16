@@ -14,6 +14,41 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestCreateOrderPurchasesSwitch(t *testing.T) {
+	repo := &paymentConfigSettingRepoStub{values: map[string]string{
+		SettingPaymentEnabled:      "true",
+		SettingKeyPurchasesEnabled: "false",
+	}}
+	svc := &PaymentService{configService: &PaymentConfigService{settingRepo: repo}}
+	ctx := context.Background()
+	// No user, database or payment provider is needed to reject a new order.
+	for _, orderType := range []string{"", payment.OrderTypeBalance, payment.OrderTypeSubscription} {
+		res, err := svc.CreateOrder(ctx, CreateOrderRequest{OrderType: orderType, Amount: 20, PlanID: 1})
+		require.Nil(t, res)
+		require.Equal(t, "PURCHASES_DISABLED", infraerrors.Reason(err))
+	}
+
+	repo.values[SettingKeyPurchasesEnabled] = "true"
+	repo.values[SettingKeySubscriptionEnabled] = "false"
+	_, err := svc.CreateOrder(ctx, CreateOrderRequest{OrderType: payment.OrderTypeSubscription, PlanID: 1})
+	require.Equal(t, "SUBSCRIPTION_PAYMENT_DISABLED", infraerrors.Reason(err))
+
+	repo.values[SettingKeySubscriptionEnabled] = "true"
+	repo.values[SettingBalancePayDisabled] = "true"
+	_, err = svc.CreateOrder(ctx, CreateOrderRequest{OrderType: payment.OrderTypeBalance, Amount: 20})
+	require.Equal(t, "BALANCE_PAYMENT_DISABLED", infraerrors.Reason(err))
+
+	// With pre-upgrade settings, both order types still reach input validation.
+	repo.values = map[string]string{SettingPaymentEnabled: "true"}
+	_, err = svc.CreateOrder(ctx, CreateOrderRequest{OrderType: payment.OrderTypeBalance})
+	require.Equal(t, "INVALID_AMOUNT", infraerrors.Reason(err))
+	_, err = svc.CreateOrder(ctx, CreateOrderRequest{OrderType: payment.OrderTypeSubscription})
+	require.Equal(t, "INVALID_INPUT", infraerrors.Reason(err))
+	repo.values[SettingPaymentEnabled] = "false"
+	_, err = svc.CreateOrder(ctx, CreateOrderRequest{OrderType: payment.OrderTypeBalance, Amount: 20})
+	require.Equal(t, "PAYMENT_DISABLED", infraerrors.Reason(err))
+}
+
 func TestValidateOrderInputRejectsUnknownOrderType(t *testing.T) {
 	svc := &PaymentService{}
 	for _, orderType := range []string{"x", "Balance", " balance", "subscription "} {
