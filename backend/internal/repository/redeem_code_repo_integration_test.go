@@ -336,7 +336,7 @@ func (s *RedeemCodeRepoSuite) TestBatchUpdate_InvalidIDRollsBack() {
 	s.Require().Equal("keep", got.Notes)
 }
 
-func (s *RedeemCodeRepoSuite) TestBatchUpdate_UsedCodeRejectsSensitiveFields() {
+func (s *RedeemCodeRepoSuite) TestBatchUpdate_UsedCodeCanEditFutureConfigurationAndPreservesHistory() {
 	code := &service.RedeemCode{
 		Code:   "BATCH-UP-USED",
 		Type:   service.RedeemTypeBalance,
@@ -345,14 +345,23 @@ func (s *RedeemCodeRepoSuite) TestBatchUpdate_UsedCodeRejectsSensitiveFields() {
 	}
 	s.Require().NoError(s.repo.Create(s.ctx, code))
 	newType := service.RedeemTypeConcurrency
+	newValue := 20.0
 
-	_, err := s.repo.BatchUpdate(s.ctx, []int64{code.ID}, service.RedeemCodeBatchUpdateFields{Type: &newType})
-	s.Require().Error(err)
-	s.Require().True(errors.Is(err, service.ErrRedeemCodeUsed))
+	_, err := s.repo.BatchUpdate(s.ctx, []int64{code.ID}, service.RedeemCodeBatchUpdateFields{Type: &newType, Value: &newValue})
+	s.Require().NoError(err)
 
 	got, getErr := s.repo.GetByID(s.ctx, code.ID)
 	s.Require().NoError(getErr)
 	s.Require().Equal(service.StatusUsed, got.Status)
+	s.Require().Equal(1, got.UsedCount)
+	s.Require().Equal(service.RedeemTypeConcurrency, got.Type)
+	s.Require().Equal(20.0, got.Value)
+	rows, result, err := s.repo.ListRedemptionsByCode(s.ctx, code.ID, pagination.PaginationParams{Page: 1, PageSize: 10})
+	s.Require().NoError(err)
+	s.Require().Equal(int64(1), result.Total)
+	s.Require().Len(rows, 1)
+	s.Require().Equal(service.RedeemTypeBalance, rows[0].Type)
+	s.Require().Equal(10.0, rows[0].Value)
 }
 
 // --- Use ---
