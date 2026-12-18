@@ -1269,9 +1269,20 @@ func cloneAdminAuthIdentityMetadata(input map[string]any) map[string]any {
 }
 
 // Redeem code management implementations
-func (s *adminServiceImpl) ListRedeemCodes(ctx context.Context, page, pageSize int, codeType, status, search string, sortBy, sortOrder string) ([]RedeemCode, int64, error) {
+func (s *adminServiceImpl) ListRedeemCodes(ctx context.Context, page, pageSize int, codeType, status, search, source, excludeSource, sortBy, sortOrder string) ([]RedeemCode, int64, error) {
 	params := pagination.PaginationParams{Page: page, PageSize: pageSize, SortBy: sortBy, SortOrder: sortOrder}
-	codes, result, err := s.redeemCodeRepo.ListWithFilters(ctx, params, codeType, status, search)
+	var codes []RedeemCode
+	var result *pagination.PaginationResult
+	var err error
+	if source != "" || excludeSource != "" {
+		sourceLister, ok := s.redeemCodeRepo.(RedeemCodeSourceFilterer)
+		if !ok {
+			return nil, 0, errors.New("redeem code source filtering is unavailable")
+		}
+		codes, result, err = sourceLister.ListWithSourceFilter(ctx, params, codeType, status, search, source, excludeSource)
+	} else {
+		codes, result, err = s.redeemCodeRepo.ListWithFilters(ctx, params, codeType, status, search)
+	}
 	if err != nil {
 		return nil, 0, err
 	}

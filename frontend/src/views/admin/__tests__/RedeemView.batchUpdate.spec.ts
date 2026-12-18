@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { flushPromises, mount } from '@vue/test-utils'
 
 import RedeemView from '../RedeemView.vue'
@@ -102,6 +102,11 @@ const SelectStub = {
 }
 
 describe('admin RedeemView batch update', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    document.body.innerHTML = ''
+  })
+
   beforeEach(() => {
     localStorage.clear()
     document.body.innerHTML = ''
@@ -196,6 +201,38 @@ describe('admin RedeemView batch update', () => {
     await wrapper.get('[data-test="redeem-type-tab-concurrency"]').trigger('click')
     await flushPromises()
     expect(listRedeemCodes).toHaveBeenLastCalledWith(2, expect.any(Number), expect.objectContaining({ type: 'concurrency' }), expect.any(Object))
+
+    await wrapper.get('[data-test="redeem-type-tab-payment"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({ source: 'payment' }), expect.any(Object))
+    expect(listRedeemCodes.mock.lastCall?.[2]).not.toHaveProperty('type')
+
+    await wrapper.get('[data-test="next-page"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(2, expect.any(Number), expect.objectContaining({ source: 'payment' }), expect.any(Object))
+
+    await wrapper.get('[data-test="redeem-type-tab-balance"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({ type: 'balance' }), expect.any(Object))
+
+    await wrapper.get('[data-test="redeem-type-tab-payment"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(2, expect.any(Number), expect.objectContaining({ source: 'payment' }), expect.any(Object))
+
+    vi.useFakeTimers()
+    await wrapper.get('input[type="text"]').setValue('invoice-search')
+    await vi.advanceTimersByTimeAsync(300)
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(
+      1,
+      expect.any(Number),
+      expect.objectContaining({ source: 'payment', search: 'invoice-search' }),
+      expect.any(Object)
+    )
+
+    await wrapper.get('[data-test="redeem-type-tab-concurrency"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({ type: 'concurrency', search: 'invoice-search' }), expect.any(Object))
   })
 
   it('submits only checked fields for selected redeem codes', async () => {

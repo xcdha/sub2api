@@ -23,7 +23,7 @@ func TestRedeemExportPassesSearchAndSort(t *testing.T) {
 	router, adminSvc := setupRedeemExportRouter()
 
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/redeem-codes/export?type=balance&status=unused&search=ABC&sort_by=value&sort_order=asc", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/admin/redeem-codes/export?type=balance&status=unused&search=ABC&source=payment&sort_by=value&sort_order=asc", nil)
 	router.ServeHTTP(rec, req)
 	require.Equal(t, http.StatusOK, rec.Code)
 
@@ -31,6 +31,7 @@ func TestRedeemExportPassesSearchAndSort(t *testing.T) {
 	require.Equal(t, "balance", adminSvc.lastListRedeemCodes.codeType)
 	require.Equal(t, "unused", adminSvc.lastListRedeemCodes.status)
 	require.Equal(t, "ABC", adminSvc.lastListRedeemCodes.search)
+	require.Equal(t, "payment", adminSvc.lastListRedeemCodes.source)
 	require.Equal(t, "value", adminSvc.lastListRedeemCodes.sortBy)
 	require.Equal(t, "asc", adminSvc.lastListRedeemCodes.sortOrder)
 }

@@ -311,6 +311,8 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     await flushPromises()
 
     const customDate = wrapper.get('[data-test="generate-expires-input"]')
+    expect(customDate.classes()).toContain('scheme-light')
+    expect(customDate.classes()).toContain('dark:scheme-dark')
     expect(showPicker).toHaveBeenCalledTimes(1)
     await customDate.setValue('2026-02-08T12:00')
     await wrapper.get('[data-test="generate-form"]').trigger('submit')
@@ -374,6 +376,8 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
 
     const expiryControl = wrapper.get('[data-test="edit-expiry-control"]')
     const expiresInput = expiryControl.get('[data-test="edit-expires-input"]')
+    expect(expiresInput.classes()).toContain('scheme-light')
+    expect(expiresInput.classes()).toContain('dark:scheme-dark')
     expect(expiryControl.find('[data-test="edit-expiry-option"]').exists()).toBe(true)
     expect(showPicker).toHaveBeenCalledTimes(1)
     await expiryControl.get('[data-test="edit-expires-picker"]').trigger('click')
@@ -460,9 +464,11 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     await chooseSelectOption(wrapper, 'batch-expiry-mode', 'Custom')
 
     const expiryControl = wrapper.get('[data-test="batch-expiry-control"]')
-    expect(expiryControl.get('[data-test="batch-expires-input"]').exists()).toBe(true)
+    const batchExpiresInput = expiryControl.get('[data-test="batch-expires-input"]')
+    expect(batchExpiresInput.classes()).toContain('scheme-light')
+    expect(batchExpiresInput.classes()).toContain('dark:scheme-dark')
     expect(expiryControl.get('[data-test="batch-expiry-mode"]').exists()).toBe(true)
-    await expiryControl.get('[data-test="batch-expires-input"]').setValue('2026-02-20T11:45')
+    await batchExpiresInput.setValue('2026-02-20T11:45')
     await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
     await flushPromises()
 

@@ -72,6 +72,10 @@ type RedeemCache interface {
 	ReleaseRedeemLock(ctx context.Context, code string) error
 }
 
+type RedeemCodeSourceFilterer interface {
+	ListWithSourceFilter(ctx context.Context, params pagination.PaginationParams, codeType, status, search, source, excludeSource string) ([]RedeemCode, *pagination.PaginationResult, error)
+}
+
 type RedeemCodeRepository interface {
 	Create(ctx context.Context, code *RedeemCode) error
 	CreateBatch(ctx context.Context, codes []RedeemCode) error

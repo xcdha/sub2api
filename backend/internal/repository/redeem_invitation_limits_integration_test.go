@@ -108,3 +108,39 @@ func (s *RedeemCodeRepoSuite) TestReusableInvitationStillHonorsExpiration() {
 	s.Require().Zero(current.UsedCount)
 	s.Require().False(current.CanUse())
 }
+
+func (s *RedeemCodeRepoSuite) TestListWithSourceFilterKeepsPaymentCodesOnTheirOwnPage() {
+	codes := []*service.RedeemCode{
+		{Code: "PAYMENT-SOURCE-PAGE-1", Type: service.RedeemTypeBalance, Value: 10, Status: service.StatusUnused, MaxUses: 1, Source: "payment"},
+		{Code: "PAYMENT-SOURCE-PAGE-2", Type: service.RedeemTypeConcurrency, Value: 4, Status: service.StatusUnused, MaxUses: 1, Source: "payment"},
+		{Code: "ADMIN-BALANCE-SOURCE-PAGE", Type: service.RedeemTypeBalance, Value: 15, Status: service.StatusUnused, MaxUses: 1, Source: "admin_generated"},
+	}
+	for _, code := range codes {
+		s.Require().NoError(s.repo.Create(s.ctx, code))
+	}
+
+	firstPage, page, err := s.repo.ListWithSourceFilter(s.ctx, pagination.PaginationParams{Page: 1, PageSize: 1, SortBy: "id", SortOrder: "asc"}, "", "", "", "payment", "")
+	s.Require().NoError(err)
+	s.Require().Equal(int64(2), page.Total)
+	s.Require().Len(firstPage, 1)
+	s.Require().Equal("payment", firstPage[0].Source)
+
+	secondPage, secondPageInfo, err := s.repo.ListWithSourceFilter(s.ctx, pagination.PaginationParams{Page: 2, PageSize: 1, SortBy: "id", SortOrder: "asc"}, "", "", "", "payment", "")
+	s.Require().NoError(err)
+	s.Require().Equal(int64(2), secondPageInfo.Total)
+	s.Require().Len(secondPage, 1)
+	s.Require().Equal("payment", secondPage[0].Source)
+	s.Require().NotEqual(firstPage[0].ID, secondPage[0].ID)
+
+	balancePage, balancePageInfo, err := s.repo.ListWithSourceFilter(s.ctx, pagination.PaginationParams{Page: 1, PageSize: 10}, service.RedeemTypeBalance, "", "", "payment", "")
+	s.Require().NoError(err)
+	s.Require().Equal(int64(1), balancePageInfo.Total)
+	s.Require().Len(balancePage, 1)
+	s.Require().Equal("PAYMENT-SOURCE-PAGE-1", balancePage[0].Code)
+
+	nonPaymentBalance, nonPaymentInfo, err := s.repo.ListWithSourceFilter(s.ctx, pagination.PaginationParams{Page: 1, PageSize: 10}, service.RedeemTypeBalance, "", "", "", "payment")
+	s.Require().NoError(err)
+	s.Require().Equal(int64(1), nonPaymentInfo.Total)
+	s.Require().Len(nonPaymentBalance, 1)
+	s.Require().Equal("admin_generated", nonPaymentBalance[0].Source)
+}

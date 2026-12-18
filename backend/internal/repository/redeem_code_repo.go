@@ -537,10 +537,20 @@ func (r *redeemCodeRepository) List(ctx context.Context, params pagination.Pagin
 }
 
 func (r *redeemCodeRepository) ListWithFilters(ctx context.Context, params pagination.PaginationParams, codeType, status, search string) ([]service.RedeemCode, *pagination.PaginationResult, error) {
+	return r.ListWithSourceFilter(ctx, params, codeType, status, search, "", "")
+}
+
+func (r *redeemCodeRepository) ListWithSourceFilter(ctx context.Context, params pagination.PaginationParams, codeType, status, search, source, excludeSource string) ([]service.RedeemCode, *pagination.PaginationResult, error) {
 	q := clientFromContext(ctx, r.client).RedeemCode.Query()
 
 	if codeType != "" {
 		q = q.Where(redeemcode.TypeEQ(codeType))
+	}
+	if source != "" {
+		q = q.Where(redeemcode.SourceEQ(source))
+	}
+	if excludeSource != "" {
+		q = q.Where(redeemcode.SourceNEQ(excludeSource))
 	}
 	if status == service.StatusDeleted {
 		return []service.RedeemCode{}, paginationResultFromTotal(0, params), nil

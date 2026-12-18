@@ -390,7 +390,7 @@
                     <input
                       ref="editExpiresInputRef"
                       v-model="editForm.expires_at_local"
-                      class="input min-w-0 flex-1"
+                      class="input min-w-0 flex-1 scheme-light dark:scheme-dark"
                       type="datetime-local"
                       :aria-label="t('admin.redeem.customExpiry')"
                       data-test="edit-expires-input"
@@ -553,7 +553,7 @@
                   v-model="generateForm.custom_expires_at_local"
                   type="datetime-local"
                   required
-                  class="input min-w-0 flex-1"
+                  class="input min-w-0 flex-1 scheme-light dark:scheme-dark"
                   :aria-label="t('admin.redeem.customExpiry')"
                   :title="t('admin.redeem.customExpiry')"
                   data-test="generate-expires-input"
@@ -680,7 +680,7 @@
                         ref="batchExpiresInputRef"
                         v-model="batchUpdateForm.expires_at_local"
                         type="datetime-local"
-                        class="input min-w-0 flex-1"
+                        class="input min-w-0 flex-1 scheme-light dark:scheme-dark"
                         :aria-label="t('admin.redeem.customExpiry')"
                         data-test="batch-expires-input"
                       />
@@ -955,23 +955,27 @@ const typeOptions = computed(() => [
 ])
 
 type RedeemAdminListType = NonNullable<NonNullable<Parameters<typeof adminAPI.redeem.list>[2]>['type']>
+type RedeemAdminTab = RedeemAdminListType | 'payment'
+type RedeemAdminListFilters = NonNullable<Parameters<typeof adminAPI.redeem.list>[2]>
 
 const redeemTypeTabs = computed(() => [
-  { value: 'balance' as RedeemAdminListType, label: t('admin.redeem.types.balance') },
-  { value: 'concurrency' as RedeemAdminListType, label: t('admin.redeem.types.concurrency') },
-  { value: 'subscription' as RedeemAdminListType, label: t('admin.redeem.types.subscription') },
-  { value: 'invitation' as RedeemAdminListType, label: t('admin.redeem.types.invitation') },
-  { value: 'admin_balance' as RedeemAdminListType, label: t('admin.redeem.types.admin_balance') },
-  { value: 'admin_concurrency' as RedeemAdminListType, label: t('admin.redeem.types.admin_concurrency') }
+  { value: 'balance' as RedeemAdminTab, label: t('admin.redeem.types.balance') },
+  { value: 'concurrency' as RedeemAdminTab, label: t('admin.redeem.types.concurrency') },
+  { value: 'subscription' as RedeemAdminTab, label: t('admin.redeem.types.subscription') },
+  { value: 'invitation' as RedeemAdminTab, label: t('admin.redeem.types.invitation') },
+  { value: 'admin_balance' as RedeemAdminTab, label: t('admin.redeem.types.admin_balance') },
+  { value: 'admin_concurrency' as RedeemAdminTab, label: t('admin.redeem.types.admin_concurrency') },
+  { value: 'payment' as RedeemAdminTab, label: t('admin.redeem.sources.payment') }
 ])
 
-const redeemTypePage = reactive<Record<string, number>>({
+const redeemTypePage = reactive<Record<RedeemAdminTab, number>>({
   balance: 1,
   concurrency: 1,
   subscription: 1,
   invitation: 1,
   admin_balance: 1,
-  admin_concurrency: 1
+  admin_concurrency: 1,
+  payment: 1
 })
 
 const filterStatusOptions = computed(() => [
@@ -1001,7 +1005,7 @@ const generating = ref(false)
 const batchUpdating = ref(false)
 const searchQuery = ref('')
 const filters = reactive({
-  type: 'balance' as RedeemAdminListType,
+  type: 'balance' as RedeemAdminTab,
   status: ''
 })
 const pagination = reactive({
@@ -1123,8 +1127,13 @@ watch(
   }
 )
 
+const getRedeemTabFilters = (
+  tab: RedeemAdminTab
+): Pick<RedeemAdminListFilters, 'type' | 'source' | 'exclude_source'> =>
+  tab === 'payment' ? { source: 'payment' } : { type: tab, exclude_source: 'payment' }
+
 const buildRedeemQueryFilters = () => ({
-  type: filters.type as RedeemCode['type'],
+  ...getRedeemTabFilters(filters.type),
   status: (filters.status || undefined) as 'active' | 'used' | 'expired' | 'unused' | 'disabled' | undefined,
   search: searchQuery.value || undefined,
   sort_by: sortState.sort_by,
@@ -1184,11 +1193,11 @@ const handleSearch = () => {
 }
 
 const resetRedeemTypePages = () => {
-  for (const key of Object.keys(redeemTypePage)) redeemTypePage[key] = 1
+  for (const key of Object.keys(redeemTypePage) as RedeemAdminTab[]) redeemTypePage[key] = 1
   pagination.page = 1
 }
 
-const selectTypeTab = (type: RedeemCode['type']) => {
+const selectTypeTab = (type: RedeemAdminTab) => {
   if (filters.type === type) return
   filters.type = type
   pagination.page = redeemTypePage[type] || 1
@@ -1652,7 +1661,10 @@ const confirmDeleteUnused = async () => {
         let page = 1
         let pages = 1
         do {
-          const response = await adminAPI.redeem.list(page, 1000, { status, type })
+          const response = await adminAPI.redeem.list(page, 1000, {
+            ...getRedeemTabFilters(type),
+            status
+          })
           for (const code of response.items) {
             if ((code.used_count ?? 0) === 0) ids.add(code.id)
           }

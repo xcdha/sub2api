@@ -26,6 +26,8 @@ export async function list(
   pageSize: number = 20,
   filters?: {
     type?: RedeemCode['type']
+    source?: string
+    exclude_source?: string
     status?: 'active' | 'used' | 'expired' | 'unused' | 'disabled'
     search?: string
     sort_by?: string
@@ -205,6 +207,8 @@ export async function getStats(): Promise<{
  */
 export async function exportCodes(filters?: {
   type?: RedeemCode['type']
+  source?: string
+  exclude_source?: string
   status?: 'active' | 'used' | 'expired' | 'unused' | 'disabled'
   search?: string
   sort_by?: string

@@ -125,14 +125,16 @@ func (s *proxyRepoStubForAdminList) ListWithFiltersAndAccountCount(_ context.Con
 type redeemRepoStubForAdminList struct {
 	redeemRepoStub
 
-	listWithFiltersCalls  int
-	listWithFiltersParams pagination.PaginationParams
-	listWithFiltersType   string
-	listWithFiltersStatus string
-	listWithFiltersSearch string
-	listWithFiltersCodes  []RedeemCode
-	listWithFiltersResult *pagination.PaginationResult
-	listWithFiltersErr    error
+	listWithFiltersCalls         int
+	listWithFiltersParams        pagination.PaginationParams
+	listWithFiltersType          string
+	listWithFiltersStatus        string
+	listWithFiltersSearch        string
+	listWithFiltersSource        string
+	listWithFiltersExcludeSource string
+	listWithFiltersCodes         []RedeemCode
+	listWithFiltersResult        *pagination.PaginationResult
+	listWithFiltersErr           error
 }
 
 func (s *redeemRepoStubForAdminList) ListWithFilters(_ context.Context, params pagination.PaginationParams, codeType, status, search string) ([]RedeemCode, *pagination.PaginationResult, error) {
@@ -156,6 +158,12 @@ func (s *redeemRepoStubForAdminList) ListWithFilters(_ context.Context, params p
 	}
 
 	return s.listWithFiltersCodes, result, nil
+}
+
+func (s *redeemRepoStubForAdminList) ListWithSourceFilter(ctx context.Context, params pagination.PaginationParams, codeType, status, search, source, excludeSource string) ([]RedeemCode, *pagination.PaginationResult, error) {
+	s.listWithFiltersSource = source
+	s.listWithFiltersExcludeSource = excludeSource
+	return s.ListWithFilters(ctx, params, codeType, status, search)
 }
 
 func (s *redeemRepoStubForAdminList) ListByUserPaginated(_ context.Context, userID int64, params pagination.PaginationParams, codeType string) ([]RedeemCode, *pagination.PaginationResult, error) {
@@ -254,7 +262,7 @@ func TestAdminService_ListRedeemCodes_WithSearch(t *testing.T) {
 		}
 		svc := &adminServiceImpl{redeemCodeRepo: repo}
 
-		codes, total, err := svc.ListRedeemCodes(context.Background(), 1, 20, RedeemTypeBalance, StatusUnused, "ABC", "value", "ASC")
+		codes, total, err := svc.ListRedeemCodes(context.Background(), 1, 20, RedeemTypeBalance, StatusUnused, "ABC", "", "", "value", "ASC")
 		require.NoError(t, err)
 		require.Equal(t, int64(3), total)
 		require.Equal(t, []RedeemCode{{ID: 4, Code: "ABC"}}, codes)
@@ -265,4 +273,29 @@ func TestAdminService_ListRedeemCodes_WithSearch(t *testing.T) {
 		require.Equal(t, StatusUnused, repo.listWithFiltersStatus)
 		require.Equal(t, "ABC", repo.listWithFiltersSearch)
 	})
+}
+
+func TestAdminService_ListRedeemCodes_FiltersSourceBeforePagination(t *testing.T) {
+	repo := &redeemRepoStubForAdminList{
+		listWithFiltersCodes:  []RedeemCode{{ID: 41, Code: "PAYMENT-41", Source: "payment"}},
+		listWithFiltersResult: &pagination.PaginationResult{Total: 25},
+	}
+	svc := &adminServiceImpl{redeemCodeRepo: repo}
+
+	codes, total, err := svc.ListRedeemCodes(context.Background(), 2, 10, "", "", "", "payment", "", "id", "desc")
+	require.NoError(t, err)
+	require.Equal(t, int64(25), total)
+	require.Equal(t, []RedeemCode{{ID: 41, Code: "PAYMENT-41", Source: "payment"}}, codes)
+	require.Equal(t, "payment", repo.listWithFiltersSource)
+	require.Empty(t, repo.listWithFiltersExcludeSource)
+	require.Equal(t, pagination.PaginationParams{Page: 2, PageSize: 10, SortBy: "id", SortOrder: "desc"}, repo.listWithFiltersParams)
+}
+
+func TestAdminService_ListRedeemCodes_ExcludesPaymentSourceBeforePagination(t *testing.T) {
+	repo := &redeemRepoStubForAdminList{listWithFiltersResult: &pagination.PaginationResult{Total: 8}}
+	svc := &adminServiceImpl{redeemCodeRepo: repo}
+	_, total, err := svc.ListRedeemCodes(context.Background(), 1, 20, RedeemTypeBalance, "", "", "", "payment", "id", "desc")
+	require.NoError(t, err)
+	require.Equal(t, int64(8), total)
+	require.Equal(t, "payment", repo.listWithFiltersExcludeSource)
 }
