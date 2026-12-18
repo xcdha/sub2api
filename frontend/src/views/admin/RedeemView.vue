@@ -371,11 +371,15 @@
               </label>
               <div class="block">
                 <label class="input-label" for="edit-max-uses">{{ t('admin.redeem.maxUses') }}</label>
-                <input id="edit-max-uses" v-model.number="editForm.max_uses" class="input" type="number" min="0"  data-test="edit-max-uses-input" />
+                <input id="edit-max-uses" v-model.number="editForm.max_uses" @input="maxUsesEdited = true" class="input" type="number" min="0" :disabled="editForm.type === 'invitation'" data-test="edit-max-uses-input" />
                 <span class="input-hint">{{ t('admin.redeem.maxUsesHint') }}</span>
               </div>
               <label class="block">
                 <span class="input-label">{{ t('admin.redeem.columns.expiresAt') }}</span>
+                <Select v-model="editForm.expiry_option" :options="redeemCodeExpiryOptions" data-test="edit-expiry-option" />
+              </label>
+              <label v-if="editForm.expiry_option === 'custom'" class="block">
+                <span class="input-label">{{ t('admin.redeem.customExpiry') }}</span>
                 <input v-model="editForm.expires_at_local" class="input" type="datetime-local" data-test="edit-expires-input" />
               </label>
             </template>
@@ -974,12 +978,15 @@ const editForm = reactive({
   type: 'balance' as RedeemCodeType,
   value: 0,
   max_uses: 1,
+  expiry_option: 'never' as RedeemCodeExpiryOption,
   validity_days: 30,
   group_id: null as number | null,
   status: 'unused' as 'unused' | 'active' | 'used' | 'disabled' | 'expired',
   expires_at_local: '',
   notes: ''
 })
+const editInitialMaxUses = ref(1)
+const maxUsesEdited = ref(false)
 const copiedCode = ref<string | null>(null)
 
 const {
@@ -1355,7 +1362,10 @@ const openEditDialog = (code: RedeemCode) => {
   editForm.code = code.code
   editForm.type = code.type as RedeemCodeType
   editForm.value = code.value
-  editForm.max_uses = code.max_uses ?? 1
+  editForm.max_uses = normalizedMaxUses(code.max_uses)
+  editInitialMaxUses.value = editForm.max_uses
+  maxUsesEdited.value = false
+  editForm.expiry_option = code.expires_at ? 'custom' : 'never'
   editForm.validity_days = code.validity_days || 30
   editForm.group_id = code.group_id ?? null
   editForm.status = (['active', 'used', 'disabled', 'expired'].includes(code.status) ? code.status : 'unused') as typeof editForm.status
@@ -1387,9 +1397,8 @@ const saveEditedCode = async () => {
     if (!editingHasRedemptions.value && editForm.code !== original.code) fields.code = editForm.code
     if (typeChanged) fields.type = nextType
     if (typeChanged || nextValue !== original.value) fields.value = nextValue
-    const originalMaxUses = normalizedMaxUses(original.max_uses)
-    const nextMaxUses = nextType === 'invitation' ? 1 : normalizedMaxUses(editForm.max_uses, originalMaxUses)
-    if (nextMaxUses !== originalMaxUses) fields.max_uses = nextMaxUses
+    const nextMaxUses = nextType === 'invitation' ? 1 : normalizedMaxUses(editForm.max_uses, editInitialMaxUses.value)
+    if (maxUsesEdited.value || nextMaxUses !== editInitialMaxUses.value) fields.max_uses = nextMaxUses
     if (editForm.status !== original.status) fields.status = editForm.status
     if (editForm.notes !== (original.notes || '')) fields.notes = editForm.notes
 
@@ -1399,16 +1408,23 @@ const saveEditedCode = async () => {
       fields.validity_days = Math.floor(editForm.validity_days)
     }
 
-    const expirySeconds = editForm.expires_at_local ? parseDateTimeLocalInput(editForm.expires_at_local) : null
-    if (editForm.expires_at_local && expirySeconds == null) {
-      appStore.showError(t('admin.redeem.expiryDateRequired'))
-      return
-    }
-    const originalExpiryLocal = original.expires_at
-      ? toDatetimeLocalInputValue(new Date(original.expires_at))
-      : ''
-    if (editForm.expires_at_local !== originalExpiryLocal) {
-      fields.expires_at = expirySeconds == null ? null : new Date(expirySeconds * 1000).toISOString()
+    if (editForm.expiry_option === 'never') {
+      if (original.expires_at) fields.expires_at = null
+    } else if (editForm.expiry_option === 'custom') {
+      const expirySeconds = editForm.expires_at_local ? parseDateTimeLocalInput(editForm.expires_at_local) : null
+      if (expirySeconds == null) {
+        appStore.showError(t('admin.redeem.expiryDateRequired'))
+        return
+      }
+      const originalExpiryLocal = original.expires_at
+        ? toDatetimeLocalInputValue(new Date(original.expires_at))
+        : ''
+      if (editForm.expires_at_local !== originalExpiryLocal) {
+        fields.expires_at = new Date(expirySeconds * 1000).toISOString()
+      }
+    } else {
+      const days = Number(editForm.expiry_option)
+      fields.expires_at = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString()
     }
   }
 
