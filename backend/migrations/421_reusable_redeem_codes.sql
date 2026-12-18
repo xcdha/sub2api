@@ -139,3 +139,29 @@ WHERE rc.id = i.redeem_code_id
   AND (rc.deleted_at IS NOT NULL OR rc.status = 'deleted');
 DELETE FROM redeem_codes WHERE deleted_at IS NOT NULL OR status = 'deleted';
 ALTER TABLE redeem_codes DROP COLUMN IF EXISTS deleted_at;
+
+-- Preserve the reservation even when a pre-421 application binary is used for
+-- rollback. Such a binary only knows redeem_codes and must not recreate a code
+-- whose live row was physically deleted. The current application may explicitly
+-- reactivate an unused payment tombstone before inserting its same-order retry.
+CREATE OR REPLACE FUNCTION prevent_redeem_code_tombstone_reuse()
+RETURNS trigger
+LANGUAGE plpgsql
+AS $redeem_code_tombstone_guard$
+BEGIN
+    IF EXISTS (
+        SELECT 1 FROM redeem_code_identities
+        WHERE code = NEW.code AND deleted_at IS NOT NULL
+    ) THEN
+        RAISE EXCEPTION 'redeem code text is permanently reserved'
+            USING ERRCODE = '23505';
+    END IF;
+    RETURN NEW;
+END;
+$redeem_code_tombstone_guard$;
+
+DROP TRIGGER IF EXISTS redeem_codes_tombstone_reuse_guard ON redeem_codes;
+CREATE TRIGGER redeem_codes_tombstone_reuse_guard
+BEFORE INSERT ON redeem_codes
+FOR EACH ROW
+EXECUTE FUNCTION prevent_redeem_code_tombstone_reuse();
