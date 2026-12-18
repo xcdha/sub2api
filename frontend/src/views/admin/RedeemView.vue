@@ -390,7 +390,7 @@
                     <input
                       ref="editExpiresInputRef"
                       v-model="editForm.expires_at_local"
-                      class="input min-w-0 flex-1 scheme-light dark:scheme-dark"
+                      class="input min-w-0 flex-1 scheme-light"
                       type="datetime-local"
                       :aria-label="t('admin.redeem.customExpiry')"
                       data-test="edit-expires-input"
@@ -553,7 +553,7 @@
                   v-model="generateForm.custom_expires_at_local"
                   type="datetime-local"
                   required
-                  class="input min-w-0 flex-1 scheme-light dark:scheme-dark"
+                  class="input min-w-0 flex-1 scheme-light"
                   :aria-label="t('admin.redeem.customExpiry')"
                   :title="t('admin.redeem.customExpiry')"
                   data-test="generate-expires-input"
@@ -680,7 +680,7 @@
                         ref="batchExpiresInputRef"
                         v-model="batchUpdateForm.expires_at_local"
                         type="datetime-local"
-                        class="input min-w-0 flex-1 scheme-light dark:scheme-dark"
+                        class="input min-w-0 flex-1 scheme-light"
                         :aria-label="t('admin.redeem.customExpiry')"
                         data-test="batch-expires-input"
                       />
