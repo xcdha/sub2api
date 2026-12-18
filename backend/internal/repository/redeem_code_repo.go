@@ -61,9 +61,6 @@ func (r *redeemCodeRepository) create(ctx context.Context, client *dbent.Client,
 	if code.MaxUses == 0 && code.Source != "admin_generated" {
 		code.MaxUses = 1
 	}
-	if code.Type == service.RedeemTypeInvitation && code.MaxUses != 1 {
-		return service.ErrRedeemCodeInvalid
-	}
 	if err := reserveRedeemCodeIdentity(ctx, client, code.Code, code); err != nil {
 		return err
 	}
@@ -128,9 +125,6 @@ func (r *redeemCodeRepository) createBatch(ctx context.Context, client *dbent.Cl
 		}
 		if c.MaxUses == 0 && c.Source != "admin_generated" {
 			c.MaxUses = 1
-		}
-		if c.Type == service.RedeemTypeInvitation && c.MaxUses != 1 {
-			return service.ErrRedeemCodeInvalid
 		}
 		if err := reserveRedeemCodeIdentity(ctx, client, c.Code, c); err != nil {
 			return err
@@ -828,9 +822,6 @@ func (r *redeemCodeRepository) updateFields(ctx context.Context, client *dbent.C
 		}
 	}
 	if fields.MaxUses != nil && *fields.MaxUses < code.UsedCount && *fields.MaxUses != 0 {
-		return service.ErrRedeemCodeInvalid
-	}
-	if typeValue == service.RedeemTypeInvitation && fields.MaxUses != nil && *fields.MaxUses != 1 {
 		return service.ErrRedeemCodeInvalid
 	}
 	up := client.RedeemCode.UpdateOneID(id)

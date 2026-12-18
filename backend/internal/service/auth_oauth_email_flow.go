@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcoderedemption"
@@ -339,7 +340,7 @@ func (s *AuthService) restoreOAuthRegistrationInvitation(ctx context.Context, in
 		}
 		return fmt.Errorf("load invitation code: %w", err)
 	}
-	if redeemCode.Type != RedeemTypeInvitation || (redeemCode.Status != StatusUsed && redeemCode.Status != StatusDeleted) || redeemCode.UsedBy == nil || *redeemCode.UsedBy != userID {
+	if redeemCode.Type != RedeemTypeInvitation {
 		return nil
 	}
 	if restorer, ok := s.redeemRepo.(RedeemCodeInvitationRollbacker); ok {
@@ -406,7 +407,7 @@ func (s *AuthService) restoreOAuthInvitationWithoutRepository(ctx context.Contex
 	if err != nil {
 		return err
 	}
-	if entity.Type != RedeemTypeInvitation || entity.UsedBy == nil || *entity.UsedBy != userID {
+	if entity.Type != RedeemTypeInvitation {
 		return nil
 	}
 	result, err := client.RedeemCodeRedemption.Update().Where(
@@ -425,14 +426,39 @@ func (s *AuthService) restoreOAuthInvitationWithoutRepository(ctx context.Contex
 	if remaining < 0 {
 		remaining = 0
 	}
-	updated, err := client.RedeemCode.UpdateOneID(entity.ID).SetUsedCount(remaining).
-		ClearUsedBy().ClearUsedAt().SetStatus(StatusUnused).Save(ctx)
+	status := entity.Status
+	if status != StatusDisabled && status != StatusExpired {
+		status = StatusUnused
+		if entity.MaxUses > 0 && remaining >= entity.MaxUses {
+			status = StatusUsed
+		} else if remaining > 0 {
+			status = StatusActive
+		}
+	}
+	update := client.RedeemCode.UpdateOneID(entity.ID).SetUsedCount(remaining).SetStatus(status)
+	remainingUse, findErr := client.RedeemCodeRedemption.Query().
+		Where(redeemcoderedemption.RedeemCodeIDEQ(entity.ID), redeemcoderedemption.ReleasedAtIsNil(), redeemcoderedemption.UserIDNotNil()).
+		Order(redeemcoderedemption.ByRedeemedAt(entsql.OrderAsc()), redeemcoderedemption.ByID(entsql.OrderAsc())).
+		First(ctx)
+	if findErr != nil && !dbent.IsNotFound(findErr) {
+		return findErr
+	}
+	if dbent.IsNotFound(findErr) {
+		update.ClearUsedBy().ClearUsedAt()
+	} else {
+		update.SetUsedBy(*remainingUse.UserID).SetUsedAt(remainingUse.RedeemedAt)
+	}
+	updated, err := update.Save(ctx)
 	if err != nil {
 		return err
 	}
+	var remainingUsedBy any
+	if !dbent.IsNotFound(findErr) {
+		remainingUsedBy = *remainingUse.UserID
+	}
 	if _, err := client.ExecContext(ctx, `
-		UPDATE redeem_code_identities SET status = $2, used_by = NULL, used_count = $3
-		WHERE code = $1 AND deleted_at IS NULL`, updated.Code, StatusUnused, remaining); err != nil {
+		UPDATE redeem_code_identities SET status = $2, used_by = $3, used_count = $4
+		WHERE code = $1 AND deleted_at IS NULL`, updated.Code, status, remainingUsedBy, remaining); err != nil {
 		return err
 	}
 	return nil
@@ -537,15 +563,32 @@ func (s *AuthService) useOAuthRegistrationInvitation(ctx context.Context, invita
 		return err
 	}
 	now := time.Now().UTC()
-	if code.Type != RedeemTypeInvitation || code.Status != StatusUnused || (code.ExpiresAt != nil && !code.ExpiresAt.After(now)) {
+	if code.Type != RedeemTypeInvitation || code.Status == StatusDisabled || code.Status == StatusExpired ||
+		(code.ExpiresAt != nil && !code.ExpiresAt.After(now)) ||
+		(code.MaxUses > 0 && code.UsedCount >= code.MaxUses) ||
+		(code.Status != StatusUnused && code.Status != StatusActive && code.Status != StatusUsed) {
+		return ErrRedeemCodeUsed
+	}
+	alreadyUsed, err := client.RedeemCodeRedemption.Query().Where(
+		redeemcoderedemption.RedeemCodeIDEQ(code.ID), redeemcoderedemption.UserIDEQ(userID), redeemcoderedemption.ReleasedAtIsNil(),
+	).Exist(ctx)
+	if err != nil {
+		return err
+	}
+	if alreadyUsed {
 		return ErrRedeemCodeUsed
 	}
 	user, err := client.User.Get(ctx, userID)
 	if err != nil {
 		return err
 	}
-	if _, err := client.RedeemCode.UpdateOneID(code.ID).SetStatus(StatusUsed).
-		SetUsedBy(userID).SetUsedAt(now).SetUsedCount(code.UsedCount + 1).Save(ctx); err != nil {
+	usedCount := code.UsedCount + 1
+	status := StatusActive
+	if code.MaxUses > 0 && usedCount >= code.MaxUses {
+		status = StatusUsed
+	}
+	if _, err := client.RedeemCode.UpdateOneID(code.ID).SetStatus(status).
+		SetUsedBy(userID).SetUsedAt(now).SetUsedCount(usedCount).Save(ctx); err != nil {
 		return err
 	}
 	if err := client.RedeemCodeRedemption.Create().SetRedeemCodeID(code.ID).
@@ -558,7 +601,7 @@ func (s *AuthService) useOAuthRegistrationInvitation(ctx context.Context, invita
 	}
 	_, err = client.ExecContext(ctx, `
 		UPDATE redeem_code_identities SET status = $2, used_by = $3, used_count = $4
-		WHERE code = $1 AND deleted_at IS NULL`, code.Code, StatusUsed, userID, code.UsedCount+1)
+		WHERE code = $1 AND deleted_at IS NULL`, code.Code, status, userID, usedCount)
 	return err
 }
 

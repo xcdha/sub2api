@@ -262,9 +262,6 @@ func (s *RedeemService) GenerateCodes(ctx context.Context, req GenerateCodesRequ
 	if maxUses < 0 {
 		return nil, errors.New("max_uses must not be negative")
 	}
-	if codeType == RedeemTypeInvitation && maxUses != 1 {
-		return nil, errors.New("invitation codes must have max_uses=1")
-	}
 	if (codeType == RedeemTypeBalance || codeType == RedeemTypeConcurrency) && req.Value == 0 {
 		return nil, errors.New("value must not be zero")
 	}
@@ -328,9 +325,6 @@ func (s *RedeemService) CreateCode(ctx context.Context, code *RedeemCode) error 
 		code.MaxUses = 1
 	}
 	if code.Type == RedeemTypeInvitation {
-		if code.MaxUses != 1 {
-			return errors.New("invitation codes must have max_uses=1")
-		}
 		code.Value = 0
 		code.GroupID = nil
 	}
@@ -410,9 +404,7 @@ func (s *RedeemService) BatchUpdate(ctx context.Context, input *RedeemCodeBatchU
 	}
 	if input.Fields.Type != nil && *input.Fields.Type == RedeemTypeInvitation {
 		zero := 0.0
-		maxUses := 1
 		input.Fields.Value = &zero
-		input.Fields.MaxUses = &maxUses
 	}
 
 	updated, err := s.redeemRepo.BatchUpdate(ctx, ids, input.Fields)
@@ -782,9 +774,6 @@ func validateRedeemCodeUpdateFields(fields RedeemCodeUpdateFields) error {
 	if fields.Type != nil && (*fields.Type == RedeemTypeBalance || *fields.Type == RedeemTypeConcurrency) && fields.Value == nil {
 		return infraerrors.BadRequest("REDEEM_CODE_VALUE_REQUIRED", "a value is required when changing redeem code type")
 	}
-	if fields.Type != nil && *fields.Type == RedeemTypeInvitation && fields.MaxUses != nil && *fields.MaxUses != 1 {
-		return infraerrors.BadRequest("REDEEM_CODE_MAX_USES_INVALID", "invitation codes are single-use")
-	}
 	if fields.ValidityDays != nil && (*fields.ValidityDays == 0 || *fields.ValidityDays > MaxValidityDays || *fields.ValidityDays < -MaxValidityDays) {
 		return infraerrors.BadRequest("REDEEM_CODE_VALIDITY_DAYS_INVALID", "validity_days must be non-zero and within the supported range")
 	}
@@ -820,9 +809,7 @@ func (s *RedeemService) UpdateFields(ctx context.Context, id int64, fields Redee
 	}
 	if fields.Type != nil && *fields.Type == RedeemTypeInvitation {
 		zero := 0.0
-		maxUses := 1
 		fields.Value = &zero
-		fields.MaxUses = &maxUses
 		if !fields.GroupID.Set {
 			fields.GroupID = NullableInt64Update{Set: true}
 		}

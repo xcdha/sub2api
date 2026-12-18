@@ -90,13 +90,14 @@ export async function generate(
   groupId?: number | null,
   validityDays?: number,
   expiresInDays?: number | null,
-  maxUses = 1
+  maxUses = 1,
+  expiresAt?: string | null
 ): Promise<RedeemCode[]> {
   const payload: GenerateRedeemCodesRequest = {
     count,
     type,
     value,
-    max_uses: type === 'invitation' ? 1 : maxUses
+    max_uses: Math.max(0, Math.floor(Number.isFinite(maxUses) ? maxUses : 1))
   }
 
   // 订阅类型专用字段
@@ -106,7 +107,9 @@ export async function generate(
       payload.validity_days = validityDays
     }
   }
-  if (expiresInDays && expiresInDays > 0) {
+  if (expiresAt) {
+    payload.expires_at = expiresAt
+  } else if (expiresInDays && expiresInDays > 0) {
     payload.expires_in_days = expiresInDays
   }
 

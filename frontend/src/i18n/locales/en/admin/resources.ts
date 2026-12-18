@@ -255,7 +255,7 @@ export default {
       concurrency: 'Concurrency',
       subscription: 'Subscription',
       invitation: 'Invitation',
-      invitationHint: 'Invitation codes are used to restrict user registration. They are automatically marked as used after use.',
+      invitationHint: 'Invitation codes allow registration up to the configured use limit. Each user can redeem the same code only once.',
       unused: 'Unused',
       used: 'Used',
       columns: {
@@ -361,6 +361,7 @@ export default {
       neverExpires: 'Never expires',
       expiryPresetDays: '{days} days',
       customExpiry: 'Custom',
+      openDatePicker: 'Open date and time picker',
       customExpiryDays: 'Custom days',
       expiryDaysRequired: 'Please enter a valid expiry day count',
       expiryDateRequired: 'Please enter a valid expiry date and time',

@@ -1293,9 +1293,6 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 	if maxUses < 0 {
 		return nil, fmt.Errorf("max_uses must be zero (unlimited) or greater")
 	}
-	if input.Type == RedeemTypeInvitation && maxUses != 1 {
-		return nil, fmt.Errorf("invitation codes must have max_uses=1")
-	}
 	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now()) {
 		return nil, ErrRedeemCodeExpired
 	}

@@ -49,7 +49,7 @@
               <Icon name="edit" size="md" class="mr-2" />
               {{ t('admin.redeem.batchUpdate') }}
             </button>
-            <button @click="showGenerateDialog = true" class="btn btn-primary">
+            <button data-test="generate-open" @click="showGenerateDialog = true" class="btn btn-primary">
               {{ t('admin.redeem.generateCodes') }}
             </button>
           </div>
@@ -344,10 +344,10 @@
               <input v-model.trim="editForm.code" class="input font-mono" required :disabled="editingHasRedemptions || editingSystemLedgerEntry" data-test="edit-code-input" />
             </label>
             <template v-if="!editingSystemLedgerEntry">
-              <label class="block">
-                <span class="input-label">{{ t('admin.redeem.codeType') }}</span>
-                <Select v-model="editForm.type" :options="typeOptions" data-test="edit-type-select" />
-              </label>
+              <div class="block">
+                <label class="input-label" for="edit-type-select">{{ t('admin.redeem.codeType') }}</label>
+                <Select id="edit-type-select" v-model="editForm.type" :options="typeOptions" data-test="edit-type-select" />
+              </div>
               <div v-if="editForm.type !== 'invitation'" class="block">
                 <label class="input-label" for="edit-code-value">{{ t('admin.redeem.columns.value') }}</label>
                 <input id="edit-code-value" v-model.number="editForm.value" class="input" type="number" step="0.00000001" required data-test="edit-value-input" />
@@ -356,32 +356,60 @@
                 {{ t('admin.redeem.invitationHint') }}
               </div>
               <template v-if="editForm.type === 'subscription'">
-                <label class="block">
-                  <span class="input-label">{{ t('admin.redeem.selectGroup') }}</span>
-                  <Select v-model="editForm.group_id" :options="subscriptionGroupOptions" :placeholder="t('admin.redeem.selectGroupPlaceholder')" data-test="edit-group-select" />
-                </label>
+                <div class="block">
+                  <label class="input-label" for="edit-group-select">{{ t('admin.redeem.selectGroup') }}</label>
+                  <Select id="edit-group-select" v-model="editForm.group_id" :options="subscriptionGroupOptions" :placeholder="t('admin.redeem.selectGroupPlaceholder')" data-test="edit-group-select" />
+                </div>
                 <div class="block">
                   <label class="input-label" for="edit-validity-days">{{ t('admin.redeem.validityDays') }}</label>
                   <input id="edit-validity-days" v-model.number="editForm.validity_days" class="input" type="number" min="-36500" max="36500" required data-test="edit-validity-input" />
                 </div>
               </template>
-              <label class="block">
-                <span class="input-label">{{ t('admin.redeem.batchFields.status') }}</span>
-                <Select v-model="editForm.status" :options="editStatusOptions" data-test="edit-status-select" />
-              </label>
+              <div class="block">
+                <label class="input-label" for="edit-status-select">{{ t('admin.redeem.batchFields.status') }}</label>
+                <Select id="edit-status-select" v-model="editForm.status" :options="editStatusOptions" data-test="edit-status-select" />
+              </div>
               <div class="block">
                 <label class="input-label" for="edit-max-uses">{{ t('admin.redeem.maxUses') }}</label>
-                <input id="edit-max-uses" v-model.number="editForm.max_uses" @input="maxUsesEdited = true" class="input" type="number" min="0" :disabled="editForm.type === 'invitation'" data-test="edit-max-uses-input" />
+                <input id="edit-max-uses" v-model.number="editForm.max_uses" class="input" type="number" min="0" step="1" data-test="edit-max-uses-input" />
                 <span class="input-hint">{{ t('admin.redeem.maxUsesHint') }}</span>
               </div>
-              <label class="block">
+              <div class="block">
                 <span class="input-label">{{ t('admin.redeem.columns.expiresAt') }}</span>
-                <Select v-model="editForm.expiry_option" :options="redeemCodeExpiryOptions" data-test="edit-expiry-option" />
-              </label>
-              <label v-if="editForm.expiry_option === 'custom'" class="block">
-                <span class="input-label">{{ t('admin.redeem.customExpiry') }}</span>
-                <input v-model="editForm.expires_at_local" class="input" type="datetime-local" data-test="edit-expires-input" />
-              </label>
+                <div class="flex items-center gap-2" data-test="edit-expiry-control">
+                  <Select
+                    id="edit-expiry-option"
+                    v-model="editForm.expiry_option"
+                    :options="redeemCodeExpiryOptions"
+                    class="min-w-0 flex-1"
+                    data-test="edit-expiry-option"
+                    @change="handleEditExpiryOptionChange"
+                  />
+                  <div v-if="editForm.expiry_option === 'custom'" class="flex min-w-0 flex-1 items-center gap-1">
+                    <input
+                      ref="editExpiresInputRef"
+                      v-model="editForm.expires_at_local"
+                      class="input min-w-0 flex-1"
+                      type="datetime-local"
+                      :aria-label="t('admin.redeem.customExpiry')"
+                      data-test="edit-expires-input"
+                    />
+                    <button
+                      type="button"
+                      class="btn btn-secondary shrink-0 px-3"
+                      :aria-label="t('admin.redeem.openDatePicker')"
+                      :title="t('admin.redeem.openDatePicker')"
+                      data-test="edit-expires-picker"
+                      @click="openDateTimePicker(editExpiresInputRef)"
+                    >
+                      <Icon name="calendar" size="sm" />
+                    </button>
+                  </div>
+                </div>
+                <span v-if="editForm.expiry_option === 'custom'" class="input-hint">
+                  {{ t('admin.redeem.localTimeZoneHint', { timezone: browserTimeZone }) }}
+                </span>
+              </div>
             </template>
             <label class="block">
               <span class="input-label">{{ t('admin.redeem.batchFields.notes') }}</span>
@@ -425,10 +453,10 @@
           <h2 class="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
             {{ t('admin.redeem.generateCodesTitle') }}
           </h2>
-          <form @submit.prevent="handleGenerateCodes" class="space-y-4">
+          <form data-test="generate-form" @submit.prevent="handleGenerateCodes" class="space-y-4">
             <div>
               <label class="input-label">{{ t('admin.redeem.codeType') }}</label>
-              <Select v-model="generateForm.type" :options="typeOptions" />
+              <Select v-model="generateForm.type" :options="typeOptions" data-test="generate-type-select" />
             </div>
             <!-- 余额/并发类型：显示数值输入 -->
             <div v-if="generateForm.type !== 'subscription' && generateForm.type !== 'invitation'">
@@ -506,7 +534,8 @@
                   v-for="option in redeemCodeExpiryOptions"
                   :key="option.value"
                   type="button"
-                  @click="generateForm.expiry_option = option.value"
+                  :data-test="`generate-expiry-option-${option.value}`"
+                  @click="selectGenerateExpiryOption(option.value)"
                   :class="[
                     'rounded-lg border px-3 py-2 text-sm transition-colors',
                     generateForm.expiry_option === option.value
@@ -517,20 +546,32 @@
                   {{ option.label }}
                 </button>
               </div>
-              <input
-                v-if="generateForm.expiry_option === 'custom'"
-                v-model.number="generateForm.custom_expiry_days"
-                type="number"
-                min="1"
-                max="3650"
-                required
-                class="input mt-2"
-                :placeholder="t('admin.redeem.customExpiryDays')"
-              />
+              <div v-if="generateForm.expiry_option === 'custom'" class="mt-2 flex items-center gap-2">
+                <input
+                  ref="generateExpiresInputRef"
+                  v-model="generateForm.custom_expires_at_local"
+                  type="datetime-local"
+                  required
+                  class="input min-w-0 flex-1"
+                  :aria-label="t('admin.redeem.customExpiry')"
+                  :title="t('admin.redeem.customExpiry')"
+                  data-test="generate-expires-input"
+                />
+                <button
+                  type="button"
+                  class="btn btn-secondary shrink-0 px-3"
+                  :aria-label="t('admin.redeem.openDatePicker')"
+                  :title="t('admin.redeem.openDatePicker')"
+                  data-test="generate-expires-picker"
+                  @click="openDateTimePicker(generateExpiresInputRef)"
+                >
+                  <Icon name="calendar" size="sm" />
+                </button>
+              </div>
             </div>
             <div>
               <label class="input-label">{{ t('admin.redeem.maxUses') }}</label>
-              <input v-model.number="generateForm.max_uses" type="number" min="0" class="input" :disabled="generateForm.type === 'invitation'" />
+              <input v-model.number="generateForm.max_uses" type="number" min="0" step="1" class="input" data-test="generate-max-uses-input" />
               <p class="input-hint">{{ t('admin.redeem.maxUsesHint') }}</p>
             </div>
             <div>
@@ -576,60 +617,87 @@
 
           <form data-test="batch-update-form" class="space-y-4" @submit.prevent="handleBatchUpdate">
             <div v-if="!selectedContainsSystemLedger" class="grid gap-4 sm:grid-cols-2">
-              <label class="block space-y-2">
-                <span class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+              <div class="block space-y-2">
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                   <input data-test="batch-field-type" v-model="batchUpdateForm.update_type" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600" />
                   {{ t('admin.redeem.batchFields.type') }}
-                </span>
+                </label>
                 <Select v-if="batchUpdateForm.update_type" v-model="batchUpdateForm.type" :options="typeOptions" data-test="batch-type-select" />
-              </label>
-              <label v-if="!(batchUpdateForm.update_type && batchUpdateForm.type === 'invitation')" class="block space-y-2">
-                <span class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+              </div>
+              <div v-if="!(batchUpdateForm.update_type && batchUpdateForm.type === 'invitation')" class="block space-y-2">
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                   <input data-test="batch-field-value" v-model="batchUpdateForm.update_value" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600" />
                   {{ t('admin.redeem.batchFields.value') }}
-                </span>
+                </label>
                 <input v-if="batchUpdateForm.update_value" v-model.number="batchUpdateForm.value" class="input" type="number" step="0.00000001" data-test="batch-value-input" />
-              </label>
-              <label class="block space-y-2">
-                <span class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-                  <input data-test="batch-field-max-uses" v-model="batchUpdateForm.update_max_uses" type="checkbox" :disabled="batchUpdateForm.update_type && batchUpdateForm.type === 'invitation'" class="h-4 w-4 rounded border-gray-300 text-primary-600" />
+              </div>
+              <div class="block space-y-2">
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+                  <input data-test="batch-field-max-uses" v-model="batchUpdateForm.update_max_uses" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600" />
                   {{ t('admin.redeem.batchFields.maxUses') }}
-                </span>
-                <input v-if="batchUpdateForm.update_max_uses" v-model.number="batchUpdateForm.max_uses" class="input" type="number" min="0" data-test="batch-max-uses-input" />
+                </label>
+                <input v-if="batchUpdateForm.update_max_uses" v-model.number="batchUpdateForm.max_uses" class="input" type="number" min="0" step="1" data-test="batch-max-uses-input" />
                 <span v-if="batchUpdateForm.update_max_uses" class="input-hint">{{ t('admin.redeem.maxUsesHint') }}</span>
-              </label>
-              <label class="block space-y-2">
-                <span class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+              </div>
+              <div class="block space-y-2">
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                   <input data-test="batch-field-validity-days" v-model="batchUpdateForm.update_validity_days" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600" />
                   {{ t('admin.redeem.validityDays') }}
-                </span>
+                </label>
                 <input v-if="batchUpdateForm.update_validity_days" v-model.number="batchUpdateForm.validity_days" class="input" type="number" min="-36500" max="36500" data-test="batch-validity-input" />
-              </label>
-              <label class="block space-y-2">
-                <span class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+              </div>
+              <div class="block space-y-2">
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                   <input data-test="batch-field-group" v-model="batchUpdateForm.update_group_id" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600" />
                   {{ t('admin.redeem.batchFields.group') }}
-                </span>
+                </label>
                 <Select v-if="batchUpdateForm.update_group_id" v-model="batchUpdateForm.group_id" :options="batchGroupOptions" :placeholder="t('admin.redeem.selectGroupPlaceholder')" data-test="batch-group-select" />
-              </label>
-              <label class="block space-y-2">
-                <span class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+              </div>
+              <div class="block space-y-2">
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                   <input data-test="batch-field-status" v-model="batchUpdateForm.update_status" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600" />
                   {{ t('admin.redeem.batchFields.status') }}
-                </span>
+                </label>
                 <Select v-if="batchUpdateForm.update_status" v-model="batchUpdateForm.status" :options="batchStatusOptions" data-test="batch-status-select" />
-              </label>
-              <label class="block space-y-2">
-                <span class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
+              </div>
+              <div class="block space-y-2">
+                <label class="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
                   <input data-test="batch-field-expires-at" v-model="batchUpdateForm.update_expires_at" type="checkbox" class="h-4 w-4 rounded border-gray-300 text-primary-600" />
                   {{ t('admin.redeem.batchFields.expiresAt') }}
-                </span>
+                </label>
                 <template v-if="batchUpdateForm.update_expires_at">
-                  <Select v-model="batchUpdateForm.expires_mode" :options="batchExpiryModeOptions" />
-                  <input v-if="batchUpdateForm.expires_mode === 'custom'" v-model="batchUpdateForm.expires_at_local" type="datetime-local" class="input" data-test="batch-expires-input" />
+                  <div class="flex items-center gap-2" data-test="batch-expiry-control">
+                    <Select
+                      v-model="batchUpdateForm.expires_mode"
+                      :options="batchExpiryModeOptions"
+                      class="min-w-0 flex-1"
+                      data-test="batch-expiry-mode"
+                      @change="handleBatchExpiryModeChange"
+                    />
+                    <div v-if="batchUpdateForm.expires_mode === 'custom'" class="flex min-w-0 flex-1 items-center gap-1">
+                      <input
+                        ref="batchExpiresInputRef"
+                        v-model="batchUpdateForm.expires_at_local"
+                        type="datetime-local"
+                        class="input min-w-0 flex-1"
+                        :aria-label="t('admin.redeem.customExpiry')"
+                        data-test="batch-expires-input"
+                      />
+                      <button
+                        type="button"
+                        class="btn btn-secondary shrink-0 px-3"
+                        :aria-label="t('admin.redeem.openDatePicker')"
+                        :title="t('admin.redeem.openDatePicker')"
+                        data-test="batch-expires-picker"
+                        @click="openDateTimePicker(batchExpiresInputRef)"
+                      >
+                        <Icon name="calendar" size="sm" />
+                      </button>
+                    </div>
+                  </div>
                   <span v-if="batchUpdateForm.expires_mode === 'custom'" class="input-hint">{{ t('admin.redeem.localTimeZoneHint', { timezone: browserTimeZone }) }}</span>
                 </template>
-              </label>
+              </div>
             </div>
             <p v-else class="rounded-lg bg-amber-50 p-3 text-sm text-amber-800 dark:bg-amber-900/20 dark:text-amber-200">{{ t('admin.redeem.systemLedgerNotesOnly') }}</p>
             <div class="space-y-2">
@@ -746,7 +814,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
@@ -985,8 +1053,9 @@ const editForm = reactive({
   expires_at_local: '',
   notes: ''
 })
-const editInitialMaxUses = ref(1)
-const maxUsesEdited = ref(false)
+const editExpiresInputRef = ref<HTMLInputElement | null>(null)
+const batchExpiresInputRef = ref<HTMLInputElement | null>(null)
+const generateExpiresInputRef = ref<HTMLInputElement | null>(null)
 const copiedCode = ref<string | null>(null)
 
 const {
@@ -1037,7 +1106,7 @@ const generateForm = reactive({
   group_id: null as number | null,
   validity_days: 30,
   expiry_option: 'never' as RedeemCodeExpiryOption,
-  custom_expiry_days: 7,
+  custom_expires_at_local: '',
   max_uses: 1
 })
 
@@ -1047,7 +1116,6 @@ watch(
   (newType) => {
     if (newType === 'invitation') {
       generateForm.value = 0
-      generateForm.max_uses = 1
     } else if (generateForm.value === 0) {
       generateForm.value = 10
     }
@@ -1177,15 +1245,44 @@ const getRedeemCodeExpiresInDays = () => {
     return undefined
   }
   if (generateForm.expiry_option === 'custom') {
-    if (
-      !Number.isFinite(generateForm.custom_expiry_days) ||
-      generateForm.custom_expiry_days < 1
-    ) {
-      return null
-    }
-    return Math.floor(generateForm.custom_expiry_days)
+    const expiresAt = parseDateTimeLocalInput(generateForm.custom_expires_at_local)
+    if (expiresAt === null || expiresAt * 1000 <= Date.now()) return null
+    return Math.ceil((expiresAt * 1000 - Date.now()) / (24 * 60 * 60 * 1000))
   }
   return Number(generateForm.expiry_option)
+}
+
+const openDateTimePicker = (input: HTMLInputElement | null) => {
+  if (!input) return
+  const pickerInput = input as HTMLInputElement & { showPicker?: () => void }
+  if (typeof pickerInput.showPicker === 'function') {
+    try {
+      pickerInput.showPicker()
+      return
+    } catch {
+      // Focus remains a workable fallback for browsers that expose but cannot open showPicker().
+    }
+  }
+  input.focus()
+}
+
+const handleEditExpiryOptionChange = (value: unknown) => {
+  if (value === 'custom') {
+    void nextTick(() => openDateTimePicker(editExpiresInputRef.value))
+  }
+}
+
+const handleBatchExpiryModeChange = (value: unknown) => {
+  if (value === 'custom') {
+    void nextTick(() => openDateTimePicker(batchExpiresInputRef.value))
+  }
+}
+
+const selectGenerateExpiryOption = (value: RedeemCodeExpiryOption) => {
+  generateForm.expiry_option = value
+  if (value === 'custom') {
+    void nextTick(() => openDateTimePicker(generateExpiresInputRef.value))
+  }
 }
 
 const toDatetimeLocalInputValue = (date: Date) => {
@@ -1244,7 +1341,7 @@ const buildBatchUpdateFields = (): BatchUpdateRedeemCodeFields | null => {
     }
   }
   if (batchUpdateForm.update_value) fields.value = batchUpdateForm.value
-  if (batchUpdateForm.update_max_uses) fields.max_uses = batchUpdateForm.max_uses
+  if (batchUpdateForm.update_max_uses) fields.max_uses = normalizedMaxUses(batchUpdateForm.max_uses)
   if (batchUpdateForm.update_validity_days) fields.validity_days = batchUpdateForm.validity_days
   if (batchUpdateForm.update_type && batchUpdateForm.type === 'subscription') {
     if (batchUpdateForm.group_id == null) {
@@ -1256,7 +1353,6 @@ const buildBatchUpdateFields = (): BatchUpdateRedeemCodeFields | null => {
   }
   if (batchUpdateForm.update_type && batchUpdateForm.type === 'invitation') {
     fields.value = 0
-    fields.max_uses = 1
     fields.group_id = null
   }
   if (batchUpdateForm.update_expires_at) {
@@ -1291,7 +1387,7 @@ const handleGenerateCodes = async () => {
 
   const expiresInDays = getRedeemCodeExpiresInDays()
   if (expiresInDays === null) {
-    appStore.showError(t('admin.redeem.expiryDaysRequired'))
+    appStore.showError(t('admin.redeem.expiryDateRequired'))
     return
   }
 
@@ -1304,7 +1400,10 @@ const handleGenerateCodes = async () => {
       generateForm.type === 'subscription' ? generateForm.group_id : undefined,
       generateForm.type === 'subscription' ? generateForm.validity_days : undefined,
       expiresInDays,
-      generateForm.type === 'invitation' ? 1 : generateForm.max_uses
+      normalizedMaxUses(generateForm.max_uses),
+      generateForm.expiry_option === 'custom'
+        ? new Date(parseDateTimeLocalInput(generateForm.custom_expires_at_local)! * 1000).toISOString()
+        : undefined
     )
     showGenerateDialog.value = false
     generatedCodes.value = result
@@ -1313,7 +1412,7 @@ const handleGenerateCodes = async () => {
     generateForm.group_id = null
     generateForm.validity_days = 30
     generateForm.expiry_option = 'never'
-    generateForm.custom_expiry_days = 7
+    generateForm.custom_expires_at_local = ''
     loadCodes()
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.redeem.failedToGenerate'))
@@ -1354,7 +1453,7 @@ const handleExportCodes = async () => {
   }
 }
 
-const isSystemAdjustment = (code: RedeemCode) => code.type === 'admin_balance' || code.type === 'admin_concurrency'
+const isSystemAdjustment = (code: RedeemCode) => code.type.startsWith('admin_')
 const isRestrictedLedgerEntry = (code: RedeemCode) => isSystemAdjustment(code) || code.source === 'payment' || code.source === 'admin_adjustment'
 
 const openEditDialog = (code: RedeemCode) => {
@@ -1363,8 +1462,6 @@ const openEditDialog = (code: RedeemCode) => {
   editForm.type = code.type as RedeemCodeType
   editForm.value = code.value
   editForm.max_uses = normalizedMaxUses(code.max_uses)
-  editInitialMaxUses.value = editForm.max_uses
-  maxUsesEdited.value = false
   editForm.expiry_option = code.expires_at ? 'custom' : 'never'
   editForm.validity_days = code.validity_days || 30
   editForm.group_id = code.group_id ?? null
@@ -1397,8 +1494,9 @@ const saveEditedCode = async () => {
     if (!editingHasRedemptions.value && editForm.code !== original.code) fields.code = editForm.code
     if (typeChanged) fields.type = nextType
     if (typeChanged || nextValue !== original.value) fields.value = nextValue
-    const nextMaxUses = nextType === 'invitation' ? 1 : normalizedMaxUses(editForm.max_uses, editInitialMaxUses.value)
-    if (maxUsesEdited.value || nextMaxUses !== editInitialMaxUses.value) fields.max_uses = nextMaxUses
+    const originalMaxUses = normalizedMaxUses(original.max_uses)
+    const nextMaxUses = normalizedMaxUses(editForm.max_uses, originalMaxUses)
+    if (nextMaxUses !== originalMaxUses) fields.max_uses = nextMaxUses
     if (editForm.status !== original.status) fields.status = editForm.status
     if (editForm.notes !== (original.notes || '')) fields.notes = editForm.notes
 
