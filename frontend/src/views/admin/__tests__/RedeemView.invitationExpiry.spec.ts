@@ -8,6 +8,7 @@ const {
   generateRedeemCodes,
   batchUpdateRedeemCodes,
   updateRedeemCode,
+  listRedemptions,
   getAllGroups,
   showSuccess,
   showError,
@@ -17,6 +18,7 @@ const {
   generateRedeemCodes: vi.fn(),
   batchUpdateRedeemCodes: vi.fn(),
   updateRedeemCode: vi.fn(),
+  listRedemptions: vi.fn(),
   getAllGroups: vi.fn(),
   showSuccess: vi.fn(),
   showError: vi.fn(),
@@ -32,7 +34,7 @@ vi.mock('@/api/admin', () => ({
       batchDelete: vi.fn(),
       batchUpdate: batchUpdateRedeemCodes,
       update: updateRedeemCode,
-      listRedemptions: vi.fn(),
+      listRedemptions,
       exportCodes: vi.fn()
     },
     groups: { getAll: getAllGroups }
@@ -147,6 +149,7 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     generateRedeemCodes.mockReset().mockResolvedValue([makeInvitationCode()])
     batchUpdateRedeemCodes.mockReset().mockResolvedValue({ updated: 1, message: 'ok' })
     updateRedeemCode.mockReset().mockResolvedValue({ id: 41 })
+    listRedemptions.mockReset().mockResolvedValue({ items: [], total: 0, page: 1, page_size: 20, pages: 0 })
     getAllGroups.mockReset().mockResolvedValue([])
     showSuccess.mockReset()
     showError.mockReset()
@@ -161,6 +164,67 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
       Reflect.deleteProperty(HTMLInputElement.prototype, 'showPicker')
     }
     document.body.innerHTML = ''
+  })
+
+  it('shows all users and timestamps in redemption history for reusable invitation codes', async () => {
+    rows = [makeInvitationCode({
+      max_uses: 100,
+      used_count: 2,
+      status: 'active',
+      used_by: 42,
+      used_at: '2026-12-18T12:30:00Z',
+      user: { email: 'latest@example.com' }
+    })]
+    listRedemptions.mockResolvedValue({
+      items: [
+        {
+          id: 701,
+          code: 'INVITE-MULTI-USE',
+          notes: '',
+          group_name: '',
+          user_id: 37,
+          user_email: 'first@example.com',
+          redeemed_at: '2026-12-17T08:15:00Z',
+          type: 'invitation',
+          value: 0,
+          group_id: null,
+          validity_days: 0,
+          source: 'invitation'
+        },
+        {
+          id: 702,
+          code: 'INVITE-MULTI-USE',
+          notes: '',
+          group_name: '',
+          user_id: 42,
+          user_email: 'latest@example.com',
+          redeemed_at: '2026-12-18T12:30:00Z',
+          type: 'invitation',
+          value: 0,
+          group_id: null,
+          validity_days: 0,
+          source: 'invitation'
+        }
+      ],
+      total: 2,
+      page: 1,
+      page_size: 20,
+      pages: 1
+    })
+    const wrapper = mountView()
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('admin.redeem.columns.lastUsedBy')
+    expect(wrapper.text()).toContain('latest@example.com')
+    expect(wrapper.text()).toContain('admin.redeem.viewRedemptions')
+    await wrapper.get('[data-test="view-redemptions"]').trigger('click')
+    await flushPromises()
+
+    expect(listRedemptions).toHaveBeenCalledWith(41, 1, 20)
+    expect(wrapper.text()).toContain('first@example.com')
+    expect(wrapper.text()).toContain('latest@example.com')
+    expect(wrapper.text()).toContain('12/17/2026')
+    expect(wrapper.text()).toContain('12/18/2026')
   })
 
   it('renders the usage state for a used invitation and edits an existing max_uses of 1', async () => {

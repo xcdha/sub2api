@@ -224,10 +224,11 @@
                 v-if="(row.used_count ?? 0) > 0"
                 data-test="view-redemptions"
                 @click="openRedemptionHistory(row)"
-                class="rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
+                class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-primary-50 hover:text-primary-600 dark:hover:bg-primary-900/20 dark:hover:text-primary-400"
                 :title="t('admin.redeem.viewRedemptions')"
               >
                 <Icon name="clock" size="sm" />
+                <span class="text-xs">{{ t('admin.redeem.viewRedemptions') }}</span>
               </button>
               <button
                 data-test="delete-code"
@@ -940,8 +941,8 @@ const columns = computed<Column[]>(() => [
   { key: 'usage', label: t('admin.redeem.columns.usage') },
   { key: 'source', label: t('admin.redeem.columns.source') },
   { key: 'status', label: t('admin.redeem.columns.status'), sortable: true },
-  { key: 'used_by', label: t('admin.redeem.columns.usedBy') },
-  { key: 'used_at', label: t('admin.redeem.columns.usedAt'), sortable: true },
+  { key: 'used_by', label: t('admin.redeem.columns.lastUsedBy') },
+  { key: 'used_at', label: t('admin.redeem.columns.lastUsedAt'), sortable: true },
   { key: 'expires_at', label: t('admin.redeem.columns.expiresAt'), sortable: true },
   { key: 'actions', label: t('admin.redeem.columns.actions') }
 ])
