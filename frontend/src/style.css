@@ -183,6 +183,20 @@
     color-scheme: dark;
   }
 
+  /* Android's native date picker inherits the dark root scheme and can render
+     white wheel text on its light surface. RedeemView marks its date inputs
+     with scheme-light; this selector is intentionally more specific than the
+     dark rule above so the native picker receives the light scheme too. */
+  .dark .input.scheme-light[type='date'],
+  .dark .input.scheme-light[type='time'],
+  .dark .input.scheme-light[type='datetime-local'],
+  .dark .input.scheme-light[type='month'],
+  .dark .input.scheme-light[type='week'] {
+    color-scheme: light !important;
+    color: #111827 !important;
+    -webkit-text-fill-color: #111827;
+  }
+
   .input-error {
     @apply border-red-500 focus:border-red-500 focus:ring-red-500/30;
   }
