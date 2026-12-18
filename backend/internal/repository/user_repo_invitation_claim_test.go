@@ -8,7 +8,6 @@ import (
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
-	"github.com/Wei-Shaw/sub2api/ent/user"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 	"github.com/stretchr/testify/require"
 )
@@ -29,18 +28,9 @@ func TestCreateWithEmailAliasGuardJoinsOuterTransaction(t *testing.T) {
 
 	ctx := context.Background()
 
-	// 清理：本测试会真实提交少量数据，确保不影响同包其它集成测试。
-	var committedUserEmails []string
-	var seededCodeIDs []int64
-	t.Cleanup(func() {
-		if len(committedUserEmails) > 0 {
-			_, _ = client.User.Delete().Where(user.EmailIn(committedUserEmails...)).Exec(ctx)
-		}
-		if len(seededCodeIDs) > 0 {
-			_, _ = client.RedeemCode.Delete().Where(redeemcode.IDIn(seededCodeIDs...)).Exec(ctx)
-		}
-	})
-
+	// This package uses a disposable per-run PostgreSQL container. Keep the committed
+	// fixture rows until container teardown rather than issuing cleanup deletes while
+	// other integration transactions may still be active.
 	seedCode := func(code string) int64 {
 		_, err := client.RedeemCode.Create().
 			SetCode(code).
@@ -51,7 +41,6 @@ func TestCreateWithEmailAliasGuardJoinsOuterTransaction(t *testing.T) {
 		require.NoError(t, err, "seed redeem code")
 		c, err := client.RedeemCode.Query().Where(redeemcode.CodeEQ(code)).Only(ctx)
 		require.NoError(t, err)
-		seededCodeIDs = append(seededCodeIDs, c.ID)
 		return c.ID
 	}
 
@@ -100,7 +89,6 @@ func TestCreateWithEmailAliasGuardJoinsOuterTransaction(t *testing.T) {
 		require.NoError(t, userRepo.CreateWithEmailAliasGuard(txCtx, u))
 		require.NoError(t, redeemRepo.Use(txCtx, codeID, u.ID))
 		require.NoError(t, tx.Commit())
-		committedUserEmails = append(committedUserEmails, u.Email)
 
 		exists, err := userRepo.ExistsByEmail(ctx, "itx-commit@example.com")
 		require.NoError(t, err)
