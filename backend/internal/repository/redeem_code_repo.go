@@ -294,6 +294,28 @@ func syncRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code *ser
 	if err != nil {
 		return err
 	}
+	if rows == 0 {
+		if err := reserveRedeemCodeIdentity(ctx, client, code.Code, code); err != nil {
+			return err
+		}
+		result, err = client.ExecContext(ctx, `
+			UPDATE redeem_code_identities
+			SET redeem_code_id = $2, type = $3, value = $4, status = $5, used_by = $6,
+				used_count = $7, source = $8, created_at = $9, expires_at = $10,
+				group_id = $11, validity_days = $12, max_uses = $13, notes = $14
+			WHERE code = $1 AND deleted_at IS NULL`,
+			code.Code, code.ID, code.Type, code.Value, code.Status, code.UsedBy,
+			code.UsedCount, normalizeRedeemCodeSource(code.Source, "legacy"), code.CreatedAt,
+			code.ExpiresAt, code.GroupID, code.ValidityDays, code.MaxUses, code.Notes,
+		)
+		if err != nil {
+			return err
+		}
+		rows, err = result.RowsAffected()
+		if err != nil {
+			return err
+		}
+	}
 	if rows != 1 {
 		return service.ErrRedeemCodeInvalid
 	}
