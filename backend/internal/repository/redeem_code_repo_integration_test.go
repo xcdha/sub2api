@@ -529,6 +529,18 @@ func (s *RedeemCodeRepoSuite) TestDeletedUnusedPaymentCodeCanBeRecreatedForSameO
 	s.Require().Equal(user.ID, *replayed.UsedBy)
 }
 
+func (s *RedeemCodeRepoSuite) TestUnusedCodeRenameReservesPreviousCodeText() {
+	code := &service.RedeemCode{Code: "RENAME-OLD-CODE", Type: service.RedeemTypeBalance, Value: 7, Status: service.StatusUnused, MaxUses: 1, Source: "admin_generated"}
+	s.Require().NoError(s.repo.Create(s.ctx, code))
+	newCode := "RENAME-NEW-CODE"
+	s.Require().NoError(s.repo.UpdateFields(s.ctx, code.ID, service.RedeemCodeUpdateFields{Code: &newCode}))
+	current, err := s.repo.GetByID(s.ctx, code.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(newCode, current.Code)
+	s.Require().ErrorIs(s.repo.Create(s.ctx, &service.RedeemCode{Code: "RENAME-OLD-CODE", Type: service.RedeemTypeBalance, Value: 7, Status: service.StatusUnused, MaxUses: 1, Source: "admin_generated"}), service.ErrRedeemCodeInvalid)
+	s.Require().ErrorIs(s.repo.Create(s.ctx, &service.RedeemCode{Code: "RENAME-NEW-CODE", Type: service.RedeemTypeBalance, Value: 7, Status: service.StatusUnused, MaxUses: 1, Source: "admin_generated"}), service.ErrRedeemCodeInvalid)
+}
+
 func (s *RedeemCodeRepoSuite) TestReusableCodeCanEditValueButKeepsEachUseSnapshot() {
 	first := s.createUser(uniqueTestValue(s.T(), "edit-use-first") + "@example.com")
 	second := s.createUser(uniqueTestValue(s.T(), "edit-use-second") + "@example.com")

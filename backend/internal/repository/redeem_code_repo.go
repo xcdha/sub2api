@@ -231,14 +231,15 @@ func reserveRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code s
 		return err
 	}
 	var reserved bool
+	var existingID sql.NullInt64
 	var existingStatus, existingSource, existingType string
 	var existingValue float64
 	var existingUsedCount, existingMaxUses int
 	var existingDeletedAt sql.NullTime
 	if err := queryRowScan(ctx, client, `
-		SELECT redeem_code_id IS NULL, status, source, type, value, used_count, max_uses, deleted_at
+		SELECT redeem_code_id IS NULL, redeem_code_id, status, source, type, value, used_count, max_uses, deleted_at
 		FROM redeem_code_identities WHERE code = $1`, []any{
-		&reserved, &existingStatus, &existingSource, &existingType, &existingValue,
+		&reserved, &existingID, &existingStatus, &existingSource, &existingType, &existingValue,
 		&existingUsedCount, &existingMaxUses, &existingDeletedAt,
 	}, code); err != nil {
 		if err == sql.ErrNoRows {
@@ -246,7 +247,7 @@ func reserveRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code s
 		}
 		return err
 	}
-	if reserved && !existingDeletedAt.Valid {
+	if !existingDeletedAt.Valid && ((reserved && !existingID.Valid) || (existingID.Valid && value.ID > 0 && existingID.Int64 == value.ID)) {
 		return nil
 	}
 	if value.Source == "payment" && value.Status == service.StatusUnused && existingSource == "payment" &&
