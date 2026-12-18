@@ -56,16 +56,14 @@ func TestRedeemService_BatchUpdate_RejectsInvalidID(t *testing.T) {
 	require.False(t, repo.batchUpdateCalled)
 }
 
-func TestRedeemService_BatchUpdate_RejectsCoreFieldsForUsedCodes(t *testing.T) {
+func TestRedeemService_BatchUpdate_RejectsNegativeUseLimit(t *testing.T) {
 	repo := &redeemRepoStub{}
 	svc := &RedeemService{redeemRepo: repo}
-	newValue := 100.0
+	maxUses := -1
 
 	result, err := svc.BatchUpdate(context.Background(), &RedeemCodeBatchUpdateInput{
-		IDs: []int64{42},
-		Fields: RedeemCodeBatchUpdateFields{
-			Value: &newValue,
-		},
+		IDs:    []int64{42},
+		Fields: RedeemCodeBatchUpdateFields{MaxUses: &maxUses},
 	})
 
 	require.Nil(t, result)

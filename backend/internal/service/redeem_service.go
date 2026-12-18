@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -22,6 +23,7 @@ var (
 	ErrInsufficientBalance = infraerrors.BadRequest("INSUFFICIENT_BALANCE", "insufficient balance")
 	ErrRedeemRateLimited   = infraerrors.TooManyRequests("REDEEM_RATE_LIMITED", "too many failed attempts, please try again later")
 	ErrRedeemCodeLocked    = infraerrors.Conflict("REDEEM_CODE_LOCKED", "redeem code is being processed, please try again")
+	ErrRedeemCodeInvalid   = infraerrors.BadRequest("REDEEM_CODE_INVALID", "invalid redeem code configuration")
 )
 
 const (
@@ -37,6 +39,22 @@ const (
 )
 
 type ctxKeySkipRedeemAffiliate struct{}
+type ctxKeyRedeemActorID struct{}
+
+func ContextWithRedeemActorID(ctx context.Context, actorID int64) context.Context {
+	if actorID <= 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, ctxKeyRedeemActorID{}, actorID)
+}
+
+func RedeemActorIDFromContext(ctx context.Context) *int64 {
+	actorID, ok := ctx.Value(ctxKeyRedeemActorID{}).(int64)
+	if !ok || actorID <= 0 {
+		return nil
+	}
+	return &actorID
+}
 
 // ContextSkipRedeemAffiliate returns a context that suppresses the redeem-level
 // affiliate rebate. Used by payment fulfillment which handles rebate separately
@@ -76,9 +94,14 @@ type RedeemCodeRepository interface {
 
 // GenerateCodesRequest 生成兑换码请求
 type GenerateCodesRequest struct {
-	Count int     `json:"count"`
-	Value float64 `json:"value"`
-	Type  string  `json:"type"`
+	Count           int     `json:"count"`
+	Value           float64 `json:"value"`
+	Type            string  `json:"type"`
+	MaxUses         *int    `json:"max_uses"`
+	GroupID         *int64  `json:"group_id"`
+	ValidityDays    int     `json:"validity_days"`
+	Source          string  `json:"source"`
+	CreatedByUserID *int64  `json:"created_by_user_id"`
 }
 
 // RedeemCodeResponse 兑换码响应
@@ -87,6 +110,25 @@ type RedeemCodeResponse struct {
 	Value     float64   `json:"value"`
 	Status    string    `json:"status"`
 	CreatedAt time.Time `json:"created_at"`
+}
+
+type RedeemCodeRedemption struct {
+	ID            int64
+	RedeemCodeID  int64
+	Code          string
+	Notes         string
+	CodeCreatedAt *time.Time
+	ExpiresAt     *time.Time
+	GroupName     string
+	UserID        *int64
+	UserEmail     string
+	RedeemedAt    time.Time
+	ReleasedAt    *time.Time
+	Type          string
+	Value         float64
+	GroupID       *int64
+	ValidityDays  int
+	Source        string
 }
 
 type NullableTimeUpdate struct {
@@ -99,33 +141,27 @@ type NullableInt64Update struct {
 	Value *int64
 }
 
-type RedeemCodeBatchUpdateFields struct {
-	Status    *string
-	ExpiresAt NullableTimeUpdate
-	Notes     *string
-	GroupID   NullableInt64Update
-
-	// Core fields are intentionally modeled only so service validation can
-	// reject payloads that try to mutate redemption value semantics in bulk.
-	Type  *string
-	Value *float64
+type RedeemCodeUpdateFields struct {
+	Code         *string
+	Notes        *string
+	Status       *string
+	Type         *string
+	Value        *float64
+	MaxUses      *int
+	ValidityDays *int
+	ExpiresAt    NullableTimeUpdate
+	GroupID      NullableInt64Update
 }
 
-func (f RedeemCodeBatchUpdateFields) HasChanges() bool {
-	return f.Status != nil ||
-		f.ExpiresAt.Set ||
-		f.Notes != nil ||
-		f.GroupID.Set ||
-		f.Type != nil ||
-		f.Value != nil
+type RedeemCodeBatchUpdateFields = RedeemCodeUpdateFields
+
+func (f RedeemCodeUpdateFields) HasChanges() bool {
+	return f.Code != nil || f.Notes != nil || f.Status != nil || f.Type != nil || f.Value != nil || f.MaxUses != nil || f.ValidityDays != nil ||
+		f.ExpiresAt.Set || f.GroupID.Set
 }
 
-func (f RedeemCodeBatchUpdateFields) HasCoreFieldChanges() bool {
-	return f.Type != nil || f.Value != nil
-}
-
-func (f RedeemCodeBatchUpdateFields) TouchesUsedSensitiveFields() bool {
-	return f.Status != nil || f.ExpiresAt.Set || f.GroupID.Set
+func (f RedeemCodeUpdateFields) TouchesUsedSensitiveFields() bool {
+	return f.Code != nil
 }
 
 type RedeemCodeBatchUpdateInput struct {
@@ -175,6 +211,13 @@ func NewRedeemService(
 	}
 }
 
+func redeemCodeSource(source, fallback string) string {
+	if strings.TrimSpace(source) == "" {
+		return fallback
+	}
+	return strings.TrimSpace(source)
+}
+
 // GenerateRandomCode 生成随机兑换码
 func (s *RedeemService) GenerateRandomCode() (string, error) {
 	// 生成16字节随机数据
@@ -202,19 +245,35 @@ func (s *RedeemService) GenerateCodes(ctx context.Context, req GenerateCodesRequ
 	if req.Count <= 0 {
 		return nil, errors.New("count must be greater than 0")
 	}
+	codeType := req.Type
+	if codeType == "" {
+		codeType = RedeemTypeBalance
+	}
+	switch codeType {
+	case RedeemTypeBalance, RedeemTypeConcurrency, RedeemTypeSubscription, RedeemTypeInvitation:
+	default:
+		return nil, errors.New("unsupported redeem code type")
+	}
 
-	// 邀请码类型不需要数值，其他类型需要非零值（支持负数用于退款）
-	if req.Type != RedeemTypeInvitation && req.Value == 0 {
+	maxUses := 1
+	if req.MaxUses != nil {
+		maxUses = *req.MaxUses
+	}
+	if maxUses < 0 {
+		return nil, errors.New("max_uses must not be negative")
+	}
+	if codeType == RedeemTypeInvitation && maxUses != 1 {
+		return nil, errors.New("invitation codes must have max_uses=1")
+	}
+	if (codeType == RedeemTypeBalance || codeType == RedeemTypeConcurrency) && req.Value == 0 {
 		return nil, errors.New("value must not be zero")
+	}
+	if codeType == RedeemTypeSubscription && (req.GroupID == nil || req.ValidityDays == 0) {
+		return nil, errors.New("subscription codes require group_id and validity_days")
 	}
 
 	if req.Count > 1000 {
 		return nil, errors.New("cannot generate more than 1000 codes at once")
-	}
-
-	codeType := req.Type
-	if codeType == "" {
-		codeType = RedeemTypeBalance
 	}
 
 	// 邀请码类型的 value 设为 0
@@ -231,10 +290,15 @@ func (s *RedeemService) GenerateCodes(ctx context.Context, req GenerateCodesRequ
 		}
 
 		codes = append(codes, RedeemCode{
-			Code:   code,
-			Type:   codeType,
-			Value:  value,
-			Status: StatusUnused,
+			Code:            code,
+			Type:            codeType,
+			Value:           value,
+			Status:          StatusUnused,
+			MaxUses:         maxUses,
+			Source:          redeemCodeSource(req.Source, "admin_generated"),
+			CreatedByUserID: req.CreatedByUserID,
+			GroupID:         req.GroupID,
+			ValidityDays:    req.ValidityDays,
 		})
 	}
 
@@ -260,7 +324,26 @@ func (s *RedeemService) CreateCode(ctx context.Context, code *RedeemCode) error 
 	if code.Type == "" {
 		code.Type = RedeemTypeBalance
 	}
-	if code.Type != RedeemTypeInvitation && code.Value == 0 {
+	if code.MaxUses == 0 && code.Source != "admin_generated" {
+		code.MaxUses = 1
+	}
+	if code.Type == RedeemTypeInvitation {
+		if code.MaxUses != 1 {
+			return errors.New("invitation codes must have max_uses=1")
+		}
+		code.Value = 0
+		code.GroupID = nil
+	}
+	if code.Type == RedeemTypeSubscription && (code.GroupID == nil || code.ValidityDays == 0) {
+		return infraerrors.BadRequest("REDEEM_CODE_SUBSCRIPTION_FIELDS_REQUIRED", "subscription code requires group_id and non-zero validity_days")
+	}
+	if code.MaxUses < 0 {
+		return errors.New("max_uses must not be negative")
+	}
+	if code.Source == "" {
+		code.Source = "external"
+	}
+	if (code.Type == RedeemTypeBalance || code.Type == RedeemTypeConcurrency) && code.Value == 0 {
 		return errors.New("value must not be zero")
 	}
 	if code.Status == "" {
@@ -286,8 +369,8 @@ func (s *RedeemService) BatchUpdate(ctx context.Context, input *RedeemCodeBatchU
 	if !input.Fields.HasChanges() {
 		return nil, infraerrors.BadRequest("REDEEM_CODE_BATCH_UPDATE_EMPTY", "at least one field must be selected")
 	}
-	if input.Fields.HasCoreFieldChanges() {
-		return nil, infraerrors.BadRequest("REDEEM_CODE_CORE_FIELDS_IMMUTABLE", "type and value cannot be batch updated")
+	if input.Fields.Code != nil {
+		return nil, infraerrors.BadRequest("REDEEM_CODE_BATCH_UPDATE_FIELD_UNSUPPORTED", "code edits are single-record only; deletion uses the delete endpoint")
 	}
 
 	ids := make([]int64, 0, len(input.IDs))
@@ -306,12 +389,8 @@ func (s *RedeemService) BatchUpdate(ctx context.Context, input *RedeemCodeBatchU
 		return nil, infraerrors.BadRequest("REDEEM_CODE_BATCH_UPDATE_IDS_REQUIRED", "ids are required")
 	}
 
-	if input.Fields.Status != nil {
-		switch *input.Fields.Status {
-		case StatusUnused, StatusDisabled:
-		default:
-			return nil, infraerrors.BadRequest("REDEEM_CODE_STATUS_INVALID", "status must be unused or disabled")
-		}
+	if err := validateRedeemCodeUpdateFields(input.Fields); err != nil {
+		return nil, err
 	}
 	if input.Fields.ExpiresAt.Set && input.Fields.ExpiresAt.Value != nil {
 		expiresAt := input.Fields.ExpiresAt.Value.UTC()
@@ -322,6 +401,18 @@ func (s *RedeemService) BatchUpdate(ctx context.Context, input *RedeemCodeBatchU
 	}
 	if input.Fields.GroupID.Set && input.Fields.GroupID.Value != nil && *input.Fields.GroupID.Value <= 0 {
 		return nil, infraerrors.BadRequest("REDEEM_CODE_GROUP_ID_INVALID", "group_id must be positive")
+	}
+	if input.Fields.Type != nil && *input.Fields.Type == RedeemTypeSubscription && !input.Fields.GroupID.Set {
+		return nil, infraerrors.BadRequest("REDEEM_CODE_GROUP_ID_REQUIRED", "subscription codes require a group_id")
+	}
+	if input.Fields.Type != nil && *input.Fields.Type != RedeemTypeSubscription && !input.Fields.GroupID.Set {
+		input.Fields.GroupID = NullableInt64Update{Set: true}
+	}
+	if input.Fields.Type != nil && *input.Fields.Type == RedeemTypeInvitation {
+		zero := 0.0
+		maxUses := 1
+		input.Fields.Value = &zero
+		input.Fields.MaxUses = &maxUses
 	}
 
 	updated, err := s.redeemRepo.BatchUpdate(ctx, ids, input.Fields)
@@ -480,10 +571,21 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 	// 【关键】先标记兑换码为已使用，确保并发安全
 	// 利用数据库乐观锁（WHERE status = 'unused'）保证原子性
 	if err := s.redeemRepo.Use(txCtx, redeemCode.ID, userID); err != nil {
+		if errors.Is(err, ErrRedeemCodeExpired) {
+			return nil, ErrRedeemCodeExpired
+		}
 		if errors.Is(err, ErrRedeemCodeNotFound) || errors.Is(err, ErrRedeemCodeUsed) {
 			return nil, ErrRedeemCodeUsed
 		}
 		return nil, fmt.Errorf("mark code as used: %w", err)
+	}
+	// Use locks and claims the row inside this transaction; reread its canonical fields before granting value.
+	redeemCode, err = s.redeemRepo.GetByID(txCtx, redeemCode.ID)
+	if err != nil {
+		return nil, fmt.Errorf("reload claimed redeem code: %w", err)
+	}
+	if redeemCode.Code != code {
+		return nil, ErrRedeemCodeNotFound
 	}
 
 	// 执行兑换逻辑（兑换码已被锁定，此时可安全操作）
@@ -554,12 +656,8 @@ func (s *RedeemService) redeem(ctx context.Context, userID int64, code string, r
 		s.tryAccrueAffiliateRebateForRedeem(ctx, userID, redeemCode.Value)
 	}
 
-	// 重新获取更新后的兑换码
-	redeemCode, err = s.redeemRepo.GetByID(ctx, redeemCode.ID)
-	if err != nil {
-		return nil, fmt.Errorf("get updated redeem code: %w", err)
-	}
-
+	// Use reloaded this redemption's own ledger entry within the transaction.
+	// Avoid a post-commit reread, which could return another user's use of an unlimited code.
 	return redeemCode, nil
 }
 
@@ -651,23 +749,96 @@ func (s *RedeemService) List(ctx context.Context, params pagination.PaginationPa
 }
 
 // Delete 删除兑换码（管理员功能）
-func (s *RedeemService) Delete(ctx context.Context, id int64) error {
-	// 检查兑换码是否存在
-	code, err := s.redeemRepo.GetByID(ctx, id)
-	if err != nil {
-		return fmt.Errorf("get redeem code: %w", err)
+func validateRedeemCodeUpdateFields(fields RedeemCodeUpdateFields) error {
+	if fields.Code != nil && (strings.TrimSpace(*fields.Code) == "" || len(strings.TrimSpace(*fields.Code)) > 32) {
+		return infraerrors.BadRequest("REDEEM_CODE_VALUE_INVALID", "code must contain 1 to 32 characters")
 	}
-
-	// 不允许删除已使用的兑换码
-	if code.IsUsed() {
-		return infraerrors.Conflict("REDEEM_CODE_DELETE_USED", "cannot delete used redeem code")
+	if fields.Status != nil {
+		switch *fields.Status {
+		case StatusUnused, StatusActive, StatusUsed, StatusDisabled, StatusExpired:
+		default:
+			return infraerrors.BadRequest("REDEEM_CODE_STATUS_INVALID", "status must be unused, active, or disabled")
+		}
 	}
-
-	if err := s.redeemRepo.Delete(ctx, id); err != nil {
-		return fmt.Errorf("delete redeem code: %w", err)
+	if fields.Type != nil {
+		switch *fields.Type {
+		case RedeemTypeBalance, RedeemTypeConcurrency, RedeemTypeSubscription, RedeemTypeInvitation:
+		default:
+			return infraerrors.BadRequest("REDEEM_CODE_TYPE_INVALID", "unsupported redeem code type")
+		}
 	}
-
+	if fields.MaxUses != nil && *fields.MaxUses < 0 {
+		return infraerrors.BadRequest("REDEEM_CODE_MAX_USES_INVALID", "max_uses must be zero (unlimited) or greater")
+	}
+	if fields.Value != nil && (math.IsNaN(*fields.Value) || math.IsInf(*fields.Value, 0)) {
+		return infraerrors.BadRequest("REDEEM_CODE_VALUE_INVALID", "value must be finite")
+	}
+	if fields.Type != nil && *fields.Type == RedeemTypeSubscription && fields.GroupID.Set && fields.GroupID.Value == nil {
+		return infraerrors.BadRequest("REDEEM_CODE_GROUP_ID_REQUIRED", "subscription codes require a group_id")
+	}
+	if fields.Type != nil && *fields.Type == RedeemTypeInvitation && fields.Value != nil && *fields.Value != 0 {
+		return infraerrors.BadRequest("REDEEM_CODE_VALUE_INVALID", "invitation code value must be zero")
+	}
+	if fields.Type != nil && (*fields.Type == RedeemTypeBalance || *fields.Type == RedeemTypeConcurrency) && fields.Value == nil {
+		return infraerrors.BadRequest("REDEEM_CODE_VALUE_REQUIRED", "a value is required when changing redeem code type")
+	}
+	if fields.Type != nil && *fields.Type == RedeemTypeInvitation && fields.MaxUses != nil && *fields.MaxUses != 1 {
+		return infraerrors.BadRequest("REDEEM_CODE_MAX_USES_INVALID", "invitation codes are single-use")
+	}
+	if fields.ValidityDays != nil && (*fields.ValidityDays == 0 || *fields.ValidityDays > MaxValidityDays || *fields.ValidityDays < -MaxValidityDays) {
+		return infraerrors.BadRequest("REDEEM_CODE_VALIDITY_DAYS_INVALID", "validity_days must be non-zero and within the supported range")
+	}
 	return nil
+}
+
+type RedeemCodeFieldUpdater interface {
+	UpdateFields(ctx context.Context, id int64, fields RedeemCodeUpdateFields) error
+}
+
+func (s *RedeemService) UpdateFields(ctx context.Context, id int64, fields RedeemCodeUpdateFields) error {
+	if id <= 0 {
+		return infraerrors.BadRequest("REDEEM_CODE_ID_INVALID", "id must be positive")
+	}
+	if !fields.HasChanges() {
+		return infraerrors.BadRequest("REDEEM_CODE_UPDATE_EMPTY", "at least one field must be selected")
+	}
+	if err := validateRedeemCodeUpdateFields(fields); err != nil {
+		return err
+	}
+	if fields.ExpiresAt.Set && fields.ExpiresAt.Value != nil {
+		expires := fields.ExpiresAt.Value.UTC()
+		if !expires.After(time.Now().UTC()) {
+			return infraerrors.BadRequest("REDEEM_CODE_EXPIRES_AT_INVALID", "expires_at must be in the future")
+		}
+		fields.ExpiresAt.Value = &expires
+	}
+	if fields.GroupID.Set && fields.GroupID.Value != nil && *fields.GroupID.Value <= 0 {
+		return infraerrors.BadRequest("REDEEM_CODE_GROUP_ID_INVALID", "group_id must be positive")
+	}
+	if fields.Type != nil && *fields.Type == RedeemTypeSubscription && !fields.GroupID.Set {
+		return infraerrors.BadRequest("REDEEM_CODE_GROUP_ID_REQUIRED", "subscription codes require a group_id")
+	}
+	if fields.Type != nil && *fields.Type == RedeemTypeInvitation {
+		zero := 0.0
+		maxUses := 1
+		fields.Value = &zero
+		fields.MaxUses = &maxUses
+		if !fields.GroupID.Set {
+			fields.GroupID = NullableInt64Update{Set: true}
+		}
+	}
+	updater, ok := s.redeemRepo.(RedeemCodeFieldUpdater)
+	if !ok {
+		return infraerrors.InternalServer("REDEEM_CODE_UPDATE_UNAVAILABLE", "redeem code updates are unavailable")
+	}
+	return updater.UpdateFields(ctx, id, fields)
+}
+
+func (s *RedeemService) Delete(ctx context.Context, id int64) error {
+	if id <= 0 {
+		return infraerrors.BadRequest("REDEEM_CODE_ID_INVALID", "id must be positive")
+	}
+	return s.redeemRepo.Delete(ctx, id)
 }
 
 // GetStats 获取兑换码统计信息
@@ -754,4 +925,23 @@ func (s *RedeemService) reduceOrCancelSubscription(ctx context.Context, userID, 
 // GetUserHistoryPaginated returns all redemption types for the authenticated user.
 func (s *RedeemService) GetUserHistoryPaginated(ctx context.Context, userID int64, params pagination.PaginationParams) ([]RedeemCode, *pagination.PaginationResult, error) {
 	return s.redeemRepo.ListByUserPaginated(ctx, userID, params, "")
+}
+
+type RedeemCodeRedemptionLister interface {
+	ListRedemptionsByCode(ctx context.Context, redeemCodeID int64, params pagination.PaginationParams) ([]RedeemCodeRedemption, *pagination.PaginationResult, error)
+}
+
+type RedeemCodeInvitationRollbacker interface {
+	RestoreInvitationUse(ctx context.Context, redeemCodeID, userID int64) error
+}
+
+func (s *RedeemService) ListRedemptionsByCode(ctx context.Context, id int64, params pagination.PaginationParams) ([]RedeemCodeRedemption, *pagination.PaginationResult, error) {
+	if id <= 0 {
+		return nil, nil, infraerrors.BadRequest("REDEEM_CODE_ID_INVALID", "id must be positive")
+	}
+	lister, ok := s.redeemRepo.(RedeemCodeRedemptionLister)
+	if !ok {
+		return nil, nil, infraerrors.InternalServer("REDEEM_CODE_HISTORY_UNAVAILABLE", "redemption history is unavailable")
+	}
+	return lister.ListRedemptionsByCode(ctx, id, params)
 }

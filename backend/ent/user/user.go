@@ -69,6 +69,10 @@ const (
 	EdgeAPIKeys = "api_keys"
 	// EdgeRedeemCodes holds the string denoting the redeem_codes edge name in mutations.
 	EdgeRedeemCodes = "redeem_codes"
+	// EdgeCreatedRedeemCodes holds the string denoting the created_redeem_codes edge name in mutations.
+	EdgeCreatedRedeemCodes = "created_redeem_codes"
+	// EdgeRedeemCodeRedemptions holds the string denoting the redeem_code_redemptions edge name in mutations.
+	EdgeRedeemCodeRedemptions = "redeem_code_redemptions"
 	// EdgeSubscriptions holds the string denoting the subscriptions edge name in mutations.
 	EdgeSubscriptions = "subscriptions"
 	// EdgeAssignedSubscriptions holds the string denoting the assigned_subscriptions edge name in mutations.
@@ -109,6 +113,20 @@ const (
 	RedeemCodesInverseTable = "redeem_codes"
 	// RedeemCodesColumn is the table column denoting the redeem_codes relation/edge.
 	RedeemCodesColumn = "used_by"
+	// CreatedRedeemCodesTable is the table that holds the created_redeem_codes relation/edge.
+	CreatedRedeemCodesTable = "redeem_codes"
+	// CreatedRedeemCodesInverseTable is the table name for the RedeemCode entity.
+	// It exists in this package in order to avoid circular dependency with the "redeemcode" package.
+	CreatedRedeemCodesInverseTable = "redeem_codes"
+	// CreatedRedeemCodesColumn is the table column denoting the created_redeem_codes relation/edge.
+	CreatedRedeemCodesColumn = "created_by_user_id"
+	// RedeemCodeRedemptionsTable is the table that holds the redeem_code_redemptions relation/edge.
+	RedeemCodeRedemptionsTable = "redeem_code_redemptions"
+	// RedeemCodeRedemptionsInverseTable is the table name for the RedeemCodeRedemption entity.
+	// It exists in this package in order to avoid circular dependency with the "redeemcoderedemption" package.
+	RedeemCodeRedemptionsInverseTable = "redeem_code_redemptions"
+	// RedeemCodeRedemptionsColumn is the table column denoting the redeem_code_redemptions relation/edge.
+	RedeemCodeRedemptionsColumn = "user_id"
 	// SubscriptionsTable is the table that holds the subscriptions relation/edge.
 	SubscriptionsTable = "user_subscriptions"
 	// SubscriptionsInverseTable is the table name for the UserSubscription entity.
@@ -458,6 +476,34 @@ func ByRedeemCodes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 	}
 }
 
+// ByCreatedRedeemCodesCount orders the results by created_redeem_codes count.
+func ByCreatedRedeemCodesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCreatedRedeemCodesStep(), opts...)
+	}
+}
+
+// ByCreatedRedeemCodes orders the results by created_redeem_codes terms.
+func ByCreatedRedeemCodes(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCreatedRedeemCodesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByRedeemCodeRedemptionsCount orders the results by redeem_code_redemptions count.
+func ByRedeemCodeRedemptionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newRedeemCodeRedemptionsStep(), opts...)
+	}
+}
+
+// ByRedeemCodeRedemptions orders the results by redeem_code_redemptions terms.
+func ByRedeemCodeRedemptions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newRedeemCodeRedemptionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
 // BySubscriptionsCount orders the results by subscriptions count.
 func BySubscriptionsCount(opts ...sql.OrderTermOption) OrderOption {
 	return func(s *sql.Selector) {
@@ -637,6 +683,20 @@ func newRedeemCodesStep() *sqlgraph.Step {
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(RedeemCodesInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, RedeemCodesTable, RedeemCodesColumn),
+	)
+}
+func newCreatedRedeemCodesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CreatedRedeemCodesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CreatedRedeemCodesTable, CreatedRedeemCodesColumn),
+	)
+}
+func newRedeemCodeRedemptionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(RedeemCodeRedemptionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, RedeemCodeRedemptionsTable, RedeemCodeRedemptionsColumn),
 	)
 }
 func newSubscriptionsStep() *sqlgraph.Step {

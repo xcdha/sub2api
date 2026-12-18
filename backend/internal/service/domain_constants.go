@@ -14,6 +14,7 @@ const (
 	StatusUnused   = domain.StatusUnused
 	StatusUsed     = domain.StatusUsed
 	StatusExpired  = domain.StatusExpired
+	StatusDeleted  = domain.StatusDeleted
 )
 
 // Role constants

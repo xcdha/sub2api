@@ -526,6 +526,7 @@ type RedeemCode struct {
 
 	GroupID      *int64 `json:"group_id"`
 	ValidityDays int    `json:"validity_days"`
+	HistoryID    int64  `json:"history_id,omitempty"`
 
 	// Notes is only populated for admin_balance/admin_concurrency types
 	// so users can see why they were charged or credited
@@ -540,7 +541,29 @@ type RedeemCode struct {
 type AdminRedeemCode struct {
 	RedeemCode
 
-	Notes string `json:"notes"`
+	Notes           string `json:"notes"`
+	Source          string `json:"source"`
+	CreatedByUserID *int64 `json:"created_by_user_id,omitempty"`
+	MaxUses         int    `json:"max_uses"`
+	UsedCount       int    `json:"used_count"`
+}
+
+type AdminRedeemCodeRedemption struct {
+	ID            int64      `json:"id"`
+	Code          string     `json:"code"`
+	Notes         string     `json:"notes"`
+	CodeCreatedAt *time.Time `json:"code_created_at,omitempty"`
+	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
+	GroupName     string     `json:"group_name"`
+	UserID        *int64     `json:"user_id"`
+	UserEmail     string     `json:"user_email"`
+	RedeemedAt    time.Time  `json:"redeemed_at"`
+	ReleasedAt    *time.Time `json:"released_at,omitempty"`
+	Type          string     `json:"type"`
+	Value         float64    `json:"value"`
+	GroupID       *int64     `json:"group_id"`
+	ValidityDays  int        `json:"validity_days"`
+	Source        string     `json:"source"`
 }
 
 type NullableTimeField struct {
@@ -582,18 +605,31 @@ func (f *NullableInt64Field) UnmarshalJSON(data []byte) error {
 }
 
 type BatchUpdateRedeemCodeFields struct {
-	Status    *string            `json:"status,omitempty"`
-	ExpiresAt NullableTimeField  `json:"expires_at,omitempty"`
-	Notes     *string            `json:"notes,omitempty"`
-	GroupID   NullableInt64Field `json:"group_id,omitempty"`
-
-	Type  *string  `json:"type,omitempty"`
-	Value *float64 `json:"value,omitempty"`
+	Status       *string            `json:"status,omitempty"`
+	ExpiresAt    NullableTimeField  `json:"expires_at,omitempty"`
+	Notes        *string            `json:"notes,omitempty"`
+	GroupID      NullableInt64Field `json:"group_id,omitempty"`
+	Type         *string            `json:"type,omitempty"`
+	Value        *float64           `json:"value,omitempty"`
+	MaxUses      *int               `json:"max_uses,omitempty"`
+	ValidityDays *int               `json:"validity_days,omitempty"`
 }
 
 type BatchUpdateRedeemCodesRequest struct {
 	IDs    []int64                     `json:"ids" binding:"required,min=1"`
 	Fields BatchUpdateRedeemCodeFields `json:"fields" binding:"required"`
+}
+
+type UpdateRedeemCodeFields struct {
+	Code         *string            `json:"code,omitempty"`
+	Status       *string            `json:"status,omitempty"`
+	ExpiresAt    NullableTimeField  `json:"expires_at,omitempty"`
+	Notes        *string            `json:"notes,omitempty"`
+	GroupID      NullableInt64Field `json:"group_id,omitempty"`
+	Type         *string            `json:"type,omitempty"`
+	Value        *float64           `json:"value,omitempty"`
+	MaxUses      *int               `json:"max_uses,omitempty"`
+	ValidityDays *int               `json:"validity_days,omitempty"`
 }
 
 // UsageLog 是普通用户接口使用的 usage log DTO（不包含管理员字段）。

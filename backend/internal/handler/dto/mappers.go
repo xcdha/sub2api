@@ -629,6 +629,17 @@ func ProxyAccountSummaryFromService(a *service.ProxyAccountSummary) *ProxyAccoun
 	}
 }
 
+func RedeemCodeRedemptionFromService(redemption *service.RedeemCodeRedemption) *AdminRedeemCodeRedemption {
+	if redemption == nil {
+		return nil
+	}
+	return &AdminRedeemCodeRedemption{ID: redemption.ID, Code: redemption.Code, Notes: redemption.Notes,
+		CodeCreatedAt: redemption.CodeCreatedAt, ExpiresAt: redemption.ExpiresAt, GroupName: redemption.GroupName,
+		UserID: redemption.UserID, UserEmail: redemption.UserEmail,
+		RedeemedAt: redemption.RedeemedAt, ReleasedAt: redemption.ReleasedAt, Type: redemption.Type, Value: redemption.Value,
+		GroupID: redemption.GroupID, ValidityDays: redemption.ValidityDays, Source: redemption.Source}
+}
+
 func RedeemCodeFromService(rc *service.RedeemCode) *RedeemCode {
 	if rc == nil {
 		return nil
@@ -643,9 +654,17 @@ func RedeemCodeFromServiceAdmin(rc *service.RedeemCode) *AdminRedeemCode {
 	if rc == nil {
 		return nil
 	}
+	base := redeemCodeFromServiceBase(rc)
+	if rc.IsDeleted() {
+		base.Status = service.StatusDeleted
+	}
 	return &AdminRedeemCode{
-		RedeemCode: redeemCodeFromServiceBase(rc),
-		Notes:      rc.Notes,
+		RedeemCode:      base,
+		Notes:           rc.Notes,
+		Source:          rc.Source,
+		CreatedByUserID: rc.CreatedByUserID,
+		MaxUses:         rc.MaxUses,
+		UsedCount:       rc.UsedCount,
 	}
 }
 
@@ -662,10 +681,13 @@ func redeemCodeFromServiceBase(rc *service.RedeemCode) RedeemCode {
 		ExpiresAt:    rc.ExpiresAt,
 		GroupID:      rc.GroupID,
 		ValidityDays: rc.ValidityDays,
+		HistoryID:    rc.RedemptionID,
 		User:         UserFromServiceShallow(rc.User),
 		Group:        GroupFromServiceShallow(rc.Group),
 	}
-	if rc.IsExpired() {
+	if rc.IsDeleted() {
+		out.Status = service.StatusDeleted
+	} else if rc.IsExpired() {
 		out.Status = service.StatusExpired
 	}
 

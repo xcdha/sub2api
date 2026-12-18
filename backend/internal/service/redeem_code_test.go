@@ -44,7 +44,7 @@ func TestRedeemCodeExpiry(t *testing.T) {
 		},
 		{
 			name:        "used code remains used even after expiry time",
-			code:        RedeemCode{Status: StatusUsed, ExpiresAt: &past},
+			code:        RedeemCode{Status: StatusUsed, MaxUses: 1, UsedCount: 1, ExpiresAt: &past},
 			wantExpired: false,
 			wantCanUse:  false,
 		},
@@ -55,5 +55,23 @@ func TestRedeemCodeExpiry(t *testing.T) {
 			require.Equal(t, tt.wantExpired, tt.code.IsExpiredAt(now))
 			require.Equal(t, tt.wantCanUse, tt.code.CanUse())
 		})
+	}
+}
+
+func TestRedeemCodeReusableUseCaps(t *testing.T) {
+	cases := []struct {
+		name string
+		code RedeemCode
+		want bool
+	}{
+		{name: "legacy unused defaults to one", code: RedeemCode{Status: StatusUnused, MaxUses: 1}, want: true},
+		{name: "legacy used at limit", code: RedeemCode{Status: StatusUsed, MaxUses: 1, UsedCount: 1}},
+		{name: "reusable partially used", code: RedeemCode{Status: StatusActive, MaxUses: 3, UsedCount: 2}, want: true},
+		{name: "reusable unlimited after use", code: RedeemCode{Status: StatusUsed, MaxUses: 0, UsedCount: 7}, want: true},
+		{name: "reusable at limit", code: RedeemCode{Status: StatusUsed, MaxUses: 3, UsedCount: 3}},
+		{name: "disabled reusable", code: RedeemCode{Status: StatusDisabled, MaxUses: 0, UsedCount: 1}},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) { require.Equal(t, tc.want, tc.code.CanUse()) })
 	}
 }

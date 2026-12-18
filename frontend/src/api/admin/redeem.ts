@@ -8,6 +8,8 @@ import type {
   RedeemCode,
   GenerateRedeemCodesRequest,
   BatchUpdateRedeemCodeFields,
+  UpdateRedeemCodeFields,
+  RedeemCodeRedemption,
   RedeemCodeType,
   PaginatedResponse
 } from '@/types'
@@ -54,6 +56,23 @@ export async function getById(id: number): Promise<RedeemCode> {
   return data
 }
 
+export async function update(id: number, fields: UpdateRedeemCodeFields): Promise<RedeemCode> {
+  const { data } = await apiClient.put<RedeemCode>(`/admin/redeem-codes/${id}`, fields)
+  return data
+}
+
+export async function listRedemptions(
+  id: number,
+  page = 1,
+  pageSize = 20
+): Promise<PaginatedResponse<RedeemCodeRedemption>> {
+  const { data } = await apiClient.get<PaginatedResponse<RedeemCodeRedemption>>(
+    `/admin/redeem-codes/${id}/redemptions`,
+    { params: { page, page_size: pageSize } }
+  )
+  return data
+}
+
 /**
  * Generate new redeem codes
  * @param count - Number of codes to generate
@@ -70,12 +89,14 @@ export async function generate(
   value: number,
   groupId?: number | null,
   validityDays?: number,
-  expiresInDays?: number | null
+  expiresInDays?: number | null,
+  maxUses = 1
 ): Promise<RedeemCode[]> {
   const payload: GenerateRedeemCodesRequest = {
     count,
     type,
-    value
+    value,
+    max_uses: type === 'invitation' ? 1 : maxUses
   }
 
   // 订阅类型专用字段
@@ -110,10 +131,12 @@ export async function deleteCode(id: number): Promise<{ message: string }> {
  */
 export async function batchDelete(ids: number[]): Promise<{
   deleted: number
+  skipped?: Array<{ id: number; reason: string }>
   message: string
 }> {
   const { data } = await apiClient.post<{
     deleted: number
+    skipped?: Array<{ id: number; reason: string }>
     message: string
   }>('/admin/redeem-codes/batch-delete', { ids })
   return data
@@ -179,7 +202,7 @@ export async function getStats(): Promise<{
  */
 export async function exportCodes(filters?: {
   type?: RedeemCodeType
-  status?: 'used' | 'expired' | 'unused' | 'disabled'
+  status?: 'active' | 'used' | 'expired' | 'unused' | 'disabled'
   search?: string
   sort_by?: string
   sort_order?: 'asc' | 'desc'
@@ -198,6 +221,8 @@ export const redeemAPI = {
   delete: deleteCode,
   batchDelete,
   batchUpdate,
+  update,
+  listRedemptions,
   expire,
   getStats,
   exportCodes

@@ -1983,7 +1983,7 @@ export interface UsageCleanupTask {
 export interface RedeemCode {
   id: number
   code: string
-  type: RedeemCodeType
+  type: RedeemCodeType | 'admin_balance' | 'admin_concurrency'
   value: number
   status: 'active' | 'used' | 'expired' | 'unused' | 'disabled'
   used_by: number | null
@@ -1994,8 +1994,31 @@ export interface RedeemCode {
   notes?: string
   group_id?: number | null // 订阅类型专用
   validity_days?: number // 订阅类型专用
+  max_uses?: number // 0 表示不限次
+  used_count?: number
+  history_id?: number // 单条兑换历史ID，复用码可能有多个使用记录
+  source?: string
+  created_by_user_id?: number | null
   user?: User
   group?: Group // 关联的分组
+}
+
+export interface RedeemCodeRedemption {
+  id: number
+  code: string
+  notes: string
+  code_created_at?: string
+  expires_at?: string | null
+  group_name: string
+  user_id: number | null
+  user_email: string
+  redeemed_at: string
+  released_at?: string
+  type: RedeemCode['type']
+  value: number
+  group_id: number | null
+  validity_days: number
+  source: string
 }
 
 export interface GenerateRedeemCodesRequest {
@@ -2004,15 +2027,24 @@ export interface GenerateRedeemCodesRequest {
   value: number
   group_id?: number | null // 订阅类型专用
   validity_days?: number // 订阅类型专用
+  max_uses?: number // 0 表示不限次，默认1
   expires_at?: string | null
   expires_in_days?: number
 }
 
 export interface BatchUpdateRedeemCodeFields {
-  status?: 'unused' | 'disabled'
+  status?: 'unused' | 'active' | 'used' | 'disabled' | 'expired'
+  type?: RedeemCodeType
+  value?: number
+  max_uses?: number
+  validity_days?: number
   expires_at?: string | null
   notes?: string
   group_id?: number | null
+}
+
+export type UpdateRedeemCodeFields = BatchUpdateRedeemCodeFields & {
+  code?: string
 }
 
 export interface BatchUpdateRedeemCodesRequest {

@@ -293,6 +293,22 @@ func TestResolveRedeemAction_CodeExistsAndUsed(t *testing.T) {
 	assert.Equal(t, redeemActionSkipCompleted, action, "used code should skip to completed")
 }
 
+func TestResolveRedeemAction_DeletedPaymentTombstoneIsCompleted(t *testing.T) {
+	t.Parallel()
+	code := &RedeemCode{Code: "PAYMENT-TOMBSTONE", Type: RedeemTypeBalance, Value: 25, Status: StatusDeleted, Source: "payment", UsedCount: 1}
+	action, err := resolveRedeemAction(code, nil)
+	require.NoError(t, err)
+	assert.Equal(t, redeemActionSkipCompleted, action)
+}
+
+func TestResolveRedeemAction_DeletedUnusedPaymentTombstoneCanRecover(t *testing.T) {
+	t.Parallel()
+	code := &RedeemCode{Code: "PAYMENT-UNUSED-TOMBSTONE", Type: RedeemTypeBalance, Value: 25, Status: StatusDeleted, Source: "payment", MaxUses: 1}
+	action, err := resolveRedeemAction(code, nil)
+	require.NoError(t, err)
+	assert.Equal(t, redeemActionCreate, action)
+}
+
 func TestResolveRedeemAction_CodeExistsAndUnused(t *testing.T) {
 	t.Parallel()
 	code := &RedeemCode{
@@ -436,6 +452,7 @@ func TestValidatePaymentRedeemCode(t *testing.T) {
 	}{
 		{name: "unused code", code: &RedeemCode{Code: order.RechargeCode, Type: RedeemTypeBalance, Value: 80, Status: StatusUnused}},
 		{name: "used by order user", code: &RedeemCode{Code: order.RechargeCode, Type: RedeemTypeBalance, Value: 80, Status: StatusUsed, UsedBy: &userID}},
+		{name: "deleted payment tombstone used by order user", code: &RedeemCode{Code: order.RechargeCode, Type: RedeemTypeBalance, Value: 80, Status: StatusDeleted, Source: "payment", UsedBy: &userID, UsedCount: 1}},
 		{name: "used without user", code: &RedeemCode{Code: order.RechargeCode, Type: RedeemTypeBalance, Value: 80, Status: StatusUsed}, wantErr: "user mismatch"},
 		{name: "used by another user", code: &RedeemCode{Code: order.RechargeCode, Type: RedeemTypeBalance, Value: 80, Status: StatusUsed, UsedBy: &otherUserID}, wantErr: "user mismatch"},
 		{name: "wrong code", code: &RedeemCode{Code: "OTHER", Type: RedeemTypeBalance, Value: 80, Status: StatusUnused}, wantErr: "code mismatch"},

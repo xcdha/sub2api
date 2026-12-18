@@ -370,8 +370,11 @@ func resolveRedeemAction(existing *RedeemCode, lookupErr error) (redeemAction, e
 	if existing == nil {
 		return redeemActionCreate, nil
 	}
-	if existing.IsUsed() {
+	if existing.IsUsed() || (existing.Source == "payment" && existing.Status == StatusDeleted && existing.UsedCount > 0) {
 		return redeemActionSkipCompleted, nil
+	}
+	if existing.Source == "payment" && existing.Status == StatusDeleted && existing.UsedCount == 0 {
+		return redeemActionCreate, nil
 	}
 	return redeemActionRedeem, nil
 }
@@ -398,6 +401,10 @@ func validatePaymentRedeemCode(o *dbent.PaymentOrder, code *RedeemCode) error {
 		if code.UsedBy == nil || *code.UsedBy != o.UserID {
 			return fmt.Errorf("payment redeem code user mismatch for order %d", o.ID)
 		}
+	case StatusDeleted:
+		if code.Source != "payment" || code.UsedCount == 0 || code.UsedBy == nil || *code.UsedBy != o.UserID {
+			return fmt.Errorf("deleted payment redeem code does not match completed order %d", o.ID)
+		}
 	default:
 		return fmt.Errorf("payment redeem code has invalid status for order %d: %s", o.ID, code.Status)
 	}
@@ -411,7 +418,8 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 	if err != nil {
 		return err
 	}
-	if existing != nil {
+	deletedUnusedPaymentTombstone := existing != nil && existing.Source == "payment" && existing.Status == StatusDeleted && existing.UsedCount == 0
+	if existing != nil && !deletedUnusedPaymentTombstone {
 		if err := validatePaymentRedeemCode(o, existing); err != nil {
 			return err
 		}
@@ -425,7 +433,7 @@ func (s *PaymentService) doBalance(ctx context.Context, o *dbent.PaymentOrder, l
 		// Code already created and redeemed — just mark completed
 		return s.markCompleted(ctx, o, lease, "RECHARGE_SUCCESS")
 	case redeemActionCreate:
-		rc := &RedeemCode{Code: o.RechargeCode, Type: RedeemTypeBalance, Value: o.Amount, Status: StatusUnused}
+		rc := &RedeemCode{Code: o.RechargeCode, Type: RedeemTypeBalance, Value: o.Amount, Status: StatusUnused, MaxUses: 1, Source: "payment"}
 		if err := s.redeemService.CreateCode(ctx, rc); err != nil {
 			return fmt.Errorf("create redeem code: %w", err)
 		}

@@ -335,11 +335,15 @@ func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *Upda
 			return user, nil
 		}
 		adjustmentRecord := &RedeemCode{
-			Code:   code,
-			Type:   AdjustmentTypeAdminConcurrency,
-			Value:  float64(concurrencyDiff),
-			Status: StatusUsed,
-			UsedBy: &user.ID,
+			Code:            code,
+			Type:            AdjustmentTypeAdminConcurrency,
+			Value:           float64(concurrencyDiff),
+			Status:          StatusUsed,
+			MaxUses:         1,
+			UsedCount:       1,
+			Source:          "admin_adjustment",
+			CreatedByUserID: actorUserID(input.ActorAdminID),
+			UsedBy:          &user.ID,
 		}
 		now := time.Now()
 		adjustmentRecord.UsedAt = &now
@@ -349,6 +353,13 @@ func (s *adminServiceImpl) UpdateUser(ctx context.Context, id int64, input *Upda
 	}
 
 	return user, nil
+}
+
+func actorUserID(id int64) *int64 {
+	if id <= 0 {
+		return nil
+	}
+	return &id
 }
 
 func sameInt64Set(a, b []int64) bool {
@@ -580,12 +591,16 @@ func (s *adminServiceImpl) UpdateUserBalance(ctx context.Context, userID int64, 
 		}
 
 		adjustmentRecord := &RedeemCode{
-			Code:   code,
-			Type:   AdjustmentTypeAdminBalance,
-			Value:  balanceDiff,
-			Status: StatusUsed,
-			UsedBy: &user.ID,
-			Notes:  notes,
+			Code:            code,
+			Type:            AdjustmentTypeAdminBalance,
+			Value:           balanceDiff,
+			Status:          StatusUsed,
+			MaxUses:         1,
+			UsedCount:       1,
+			Source:          "admin_adjustment",
+			CreatedByUserID: RedeemActorIDFromContext(ctx),
+			UsedBy:          &user.ID,
+			Notes:           notes,
 		}
 		now := time.Now()
 		adjustmentRecord.UsedAt = &now
@@ -1268,6 +1283,19 @@ func (s *adminServiceImpl) GetRedeemCode(ctx context.Context, id int64) (*Redeem
 }
 
 func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *GenerateRedeemCodesInput) ([]RedeemCode, error) {
+	if input.Count < 1 || input.Count > 1000 {
+		return nil, fmt.Errorf("count must be between 1 and 1000")
+	}
+	maxUses := 1
+	if input.MaxUses != nil {
+		maxUses = *input.MaxUses
+	}
+	if maxUses < 0 {
+		return nil, fmt.Errorf("max_uses must be zero (unlimited) or greater")
+	}
+	if input.Type == RedeemTypeInvitation && maxUses != 1 {
+		return nil, fmt.Errorf("invitation codes must have max_uses=1")
+	}
 	if input.ExpiresAt != nil && !input.ExpiresAt.After(time.Now()) {
 		return nil, ErrRedeemCodeExpired
 	}
@@ -1294,11 +1322,23 @@ func (s *adminServiceImpl) GenerateRedeemCodes(ctx context.Context, input *Gener
 			return nil, err
 		}
 		code := RedeemCode{
-			Code:      codeValue,
-			Type:      input.Type,
-			Value:     input.Value,
-			Status:    StatusUnused,
-			ExpiresAt: input.ExpiresAt,
+			Code:            codeValue,
+			Type:            input.Type,
+			Value:           input.Value,
+			Status:          StatusUnused,
+			MaxUses:         maxUses,
+			Source:          redeemCodeSource(input.Source, "admin_generated"),
+			CreatedByUserID: input.CreatedByUserID,
+			ExpiresAt:       input.ExpiresAt,
+		}
+		if input.CreatedByUserID != nil && *input.CreatedByUserID > 0 {
+			actorID := *input.CreatedByUserID
+			code.CreatedByUserID = &actorID
+		}
+		if input.Type == RedeemTypeInvitation {
+			code.Value = 0
+			code.GroupID = nil
+			code.ValidityDays = 0
 		}
 		// 订阅类型专用字段
 		if input.Type == RedeemTypeSubscription {

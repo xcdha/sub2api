@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -11,6 +12,7 @@ import (
 
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
+	"github.com/Wei-Shaw/sub2api/ent/redeemcoderedemption"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
 )
 
@@ -337,17 +339,13 @@ func (s *AuthService) restoreOAuthRegistrationInvitation(ctx context.Context, in
 		}
 		return fmt.Errorf("load invitation code: %w", err)
 	}
-	if redeemCode.Type != RedeemTypeInvitation || redeemCode.Status != StatusUsed || redeemCode.UsedBy == nil || *redeemCode.UsedBy != userID {
+	if redeemCode.Type != RedeemTypeInvitation || (redeemCode.Status != StatusUsed && redeemCode.Status != StatusDeleted) || redeemCode.UsedBy == nil || *redeemCode.UsedBy != userID {
 		return nil
 	}
-
-	redeemCode.Status = StatusUnused
-	redeemCode.UsedBy = nil
-	redeemCode.UsedAt = nil
-	if err := s.updateOAuthRegistrationInvitation(ctx, redeemCode); err != nil {
-		return fmt.Errorf("restore invitation code: %w", err)
+	if restorer, ok := s.redeemRepo.(RedeemCodeInvitationRollbacker); ok {
+		return restorer.RestoreInvitationUse(ctx, redeemCode.ID, userID)
 	}
-	return nil
+	return s.restoreOAuthInvitationWithoutRepository(ctx, redeemCode, userID)
 }
 
 func (s *AuthService) oauthEmailFlowClient(ctx context.Context) *dbent.Client {
@@ -360,54 +358,204 @@ func (s *AuthService) oauthEmailFlowClient(ctx context.Context) *dbent.Client {
 	return s.entClient
 }
 
+func (s *AuthService) restoreOAuthInvitationWithoutRepository(ctx context.Context, code *RedeemCode, userID int64) error {
+	client := s.oauthEmailFlowClient(ctx)
+	if code == nil {
+		return nil
+	}
+	if client == nil {
+		if code.Status == StatusDeleted {
+			return ErrServiceUnavailable
+		}
+		code.Status = StatusUnused
+		code.UsedBy = nil
+		code.UsedAt = nil
+		code.UsedCount = 0
+		return s.updateOAuthRegistrationInvitation(ctx, code)
+	}
+	if dbent.TxFromContext(ctx) == nil {
+		tx, err := s.entClient.Tx(ctx)
+		if err != nil {
+			return err
+		}
+		txCtx := dbent.NewTxContext(ctx, tx)
+		defer func() { _ = tx.Rollback() }()
+		if err := s.restoreOAuthInvitationWithoutRepository(txCtx, code, userID); err != nil {
+			return err
+		}
+		return tx.Commit()
+	}
+	client = dbent.TxFromContext(ctx).Client()
+	if code.Status == StatusDeleted {
+		result, err := client.RedeemCodeRedemption.Update().Where(
+			redeemcoderedemption.RedeemCodeIDEQ(code.ID),
+			redeemcoderedemption.UserIDEQ(userID),
+			redeemcoderedemption.TypeEQ(RedeemTypeInvitation),
+			redeemcoderedemption.ReleasedAtIsNil(),
+		).SetReleasedAt(time.Now().UTC()).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if result == 0 {
+			return nil
+		}
+		_, err = client.ExecContext(ctx, `UPDATE redeem_code_identities SET used_count = GREATEST(used_count - 1, 0), used_by = NULL WHERE code = $1 AND deleted_at IS NOT NULL`, code.Code)
+		return err
+	}
+	entity, err := client.RedeemCode.Query().Where(redeemcode.IDEQ(code.ID)).ForUpdate().Only(ctx)
+	if err != nil {
+		return err
+	}
+	if entity.Type != RedeemTypeInvitation || entity.UsedBy == nil || *entity.UsedBy != userID {
+		return nil
+	}
+	result, err := client.RedeemCodeRedemption.Update().Where(
+		redeemcoderedemption.RedeemCodeIDEQ(code.ID),
+		redeemcoderedemption.UserIDEQ(userID),
+		redeemcoderedemption.TypeEQ(RedeemTypeInvitation),
+		redeemcoderedemption.ReleasedAtIsNil(),
+	).SetReleasedAt(time.Now().UTC()).Save(ctx)
+	if err != nil {
+		return err
+	}
+	if result == 0 {
+		return nil
+	}
+	remaining := entity.UsedCount - 1
+	if remaining < 0 {
+		remaining = 0
+	}
+	updated, err := client.RedeemCode.UpdateOneID(entity.ID).SetUsedCount(remaining).
+		ClearUsedBy().ClearUsedAt().SetStatus(StatusUnused).Save(ctx)
+	if err != nil {
+		return err
+	}
+	if _, err := client.ExecContext(ctx, `
+		UPDATE redeem_code_identities SET status = $2, used_by = NULL, used_count = $3
+		WHERE code = $1 AND deleted_at IS NULL`, updated.Code, StatusUnused, remaining); err != nil {
+		return err
+	}
+	return nil
+}
+
 func (s *AuthService) loadOAuthRegistrationInvitation(ctx context.Context, invitationCode string) (*RedeemCode, error) {
 	if client := s.oauthEmailFlowClient(ctx); client != nil {
 		entity, err := client.RedeemCode.Query().Where(redeemcode.CodeEQ(invitationCode)).Only(ctx)
 		if err != nil {
+			if dbent.IsNotFound(err) && s.redeemRepo != nil {
+				return s.redeemRepo.GetByCode(ctx, invitationCode)
+			}
 			if dbent.IsNotFound(err) {
-				return nil, ErrRedeemCodeNotFound
+				return loadOAuthInvitationIdentity(ctx, client, invitationCode)
 			}
 			return nil, err
 		}
 		return &RedeemCode{
-			ID:           entity.ID,
-			Code:         entity.Code,
-			Type:         entity.Type,
-			Value:        entity.Value,
-			Status:       entity.Status,
-			UsedBy:       entity.UsedBy,
-			UsedAt:       entity.UsedAt,
-			Notes:        oauthEmailFlowStringValue(entity.Notes),
-			CreatedAt:    entity.CreatedAt,
-			ExpiresAt:    entity.ExpiresAt,
-			GroupID:      entity.GroupID,
-			ValidityDays: entity.ValidityDays,
+			ID: entity.ID, Code: entity.Code, Type: entity.Type, Value: entity.Value, Status: entity.Status,
+			UsedBy: entity.UsedBy, UsedAt: entity.UsedAt, Notes: oauthEmailFlowStringValue(entity.Notes),
+			CreatedAt: entity.CreatedAt, ExpiresAt: entity.ExpiresAt, GroupID: entity.GroupID,
+			ValidityDays: entity.ValidityDays, MaxUses: entity.MaxUses, UsedCount: entity.UsedCount,
+			Source: entity.Source, CreatedByUserID: entity.CreatedByUserID,
 		}, nil
 	}
 	return s.redeemRepo.GetByCode(ctx, invitationCode)
 }
 
+func loadOAuthInvitationIdentity(ctx context.Context, client *dbent.Client, code string) (*RedeemCode, error) {
+	rows, err := client.QueryContext(ctx, `
+		SELECT COALESCE(redeem_code_id, 0), code, type, value, status, used_by, used_count,
+			source, created_at, expires_at, group_id, validity_days, max_uses, notes, deleted_at
+		FROM redeem_code_identities WHERE code = $1`, code)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
+			return nil, err
+		}
+		return nil, ErrRedeemCodeNotFound
+	}
+	var out RedeemCode
+	var usedBy, groupID sql.NullInt64
+	var expiresAt, deletedAt sql.NullTime
+	var notes string
+	if err := rows.Scan(&out.ID, &out.Code, &out.Type, &out.Value, &out.Status, &usedBy,
+		&out.UsedCount, &out.Source, &out.CreatedAt, &expiresAt, &groupID,
+		&out.ValidityDays, &out.MaxUses, &notes, &deletedAt); err != nil {
+		return nil, err
+	}
+	out.Notes = notes
+	if usedBy.Valid {
+		out.UsedBy = &usedBy.Int64
+	}
+	if groupID.Valid {
+		out.GroupID = &groupID.Int64
+	}
+	if expiresAt.Valid {
+		out.ExpiresAt = &expiresAt.Time
+	}
+	if deletedAt.Valid {
+		out.Status = StatusDeleted
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 func (s *AuthService) useOAuthRegistrationInvitation(ctx context.Context, invitationID, userID int64) error {
-	if client := s.oauthEmailFlowClient(ctx); client != nil {
-		affected, err := client.RedeemCode.Update().
-			Where(
-				redeemcode.IDEQ(invitationID),
-				redeemcode.StatusEQ(StatusUnused),
-				redeemcode.Or(redeemcode.ExpiresAtIsNil(), redeemcode.ExpiresAtGT(time.Now().UTC())),
-			).
-			SetStatus(StatusUsed).
-			SetUsedBy(userID).
-			SetUsedAt(time.Now().UTC()).
-			Save(ctx)
+	if s.redeemRepo != nil {
+		return s.redeemRepo.Use(ctx, invitationID, userID)
+	}
+	client := s.oauthEmailFlowClient(ctx)
+	if client == nil {
+		return ErrServiceUnavailable
+	}
+	if dbent.TxFromContext(ctx) == nil {
+		tx, err := s.entClient.Tx(ctx)
 		if err != nil {
 			return err
 		}
-		if affected == 0 {
-			return ErrRedeemCodeUsed
+		txCtx := dbent.NewTxContext(ctx, tx)
+		defer func() { _ = tx.Rollback() }()
+		if err := s.useOAuthRegistrationInvitation(txCtx, invitationID, userID); err != nil {
+			return err
 		}
-		return nil
+		return tx.Commit()
 	}
-	return s.redeemRepo.Use(ctx, invitationID, userID)
+	client = dbent.TxFromContext(ctx).Client()
+	code, err := client.RedeemCode.Query().Where(redeemcode.IDEQ(invitationID)).ForUpdate().Only(ctx)
+	if err != nil {
+		if dbent.IsNotFound(err) {
+			return ErrRedeemCodeNotFound
+		}
+		return err
+	}
+	now := time.Now().UTC()
+	if code.Type != RedeemTypeInvitation || code.Status != StatusUnused || (code.ExpiresAt != nil && !code.ExpiresAt.After(now)) {
+		return ErrRedeemCodeUsed
+	}
+	user, err := client.User.Get(ctx, userID)
+	if err != nil {
+		return err
+	}
+	if _, err := client.RedeemCode.UpdateOneID(code.ID).SetStatus(StatusUsed).
+		SetUsedBy(userID).SetUsedAt(now).SetUsedCount(code.UsedCount + 1).Save(ctx); err != nil {
+		return err
+	}
+	if err := client.RedeemCodeRedemption.Create().SetRedeemCodeID(code.ID).
+		SetCode(code.Code).SetNotes(oauthEmailFlowStringValue(code.Notes)).
+		SetCodeCreatedAt(code.CreatedAt).SetNillableExpiresAt(code.ExpiresAt).SetUserID(userID).SetUserEmail(user.Email).
+		SetRedeemedAt(now).SetType(code.Type).SetValue(code.Value).
+		SetNillableGroupID(code.GroupID).SetValidityDays(code.ValidityDays).
+		SetSource(code.Source).Exec(ctx); err != nil {
+		return err
+	}
+	_, err = client.ExecContext(ctx, `
+		UPDATE redeem_code_identities SET status = $2, used_by = $3, used_count = $4
+		WHERE code = $1 AND deleted_at IS NULL`, code.Code, StatusUsed, userID, code.UsedCount+1)
+	return err
 }
 
 func (s *AuthService) updateOAuthRegistrationInvitation(ctx context.Context, code *RedeemCode) error {

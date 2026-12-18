@@ -18,8 +18,14 @@ type RedeemCode struct {
 	CreatedAt time.Time
 	ExpiresAt *time.Time
 
-	GroupID      *int64
-	ValidityDays int
+	GroupID         *int64
+	ValidityDays    int
+	MaxUses         int
+	UsedCount       int
+	Source          string
+	CreatedByUserID *int64
+	RedemptionID    int64
+	UserEmail       string
 
 	User  *User
 	Group *Group
@@ -27,6 +33,10 @@ type RedeemCode struct {
 
 func (r *RedeemCode) IsUsed() bool {
 	return r.Status == StatusUsed
+}
+
+func (r *RedeemCode) IsDeleted() bool {
+	return r != nil && r.Status == StatusDeleted
 }
 
 func (r *RedeemCode) IsExpired() bool {
@@ -40,11 +50,18 @@ func (r *RedeemCode) IsExpiredAt(now time.Time) bool {
 	if r.Status == StatusExpired {
 		return true
 	}
-	return r.Status == StatusUnused && r.ExpiresAt != nil && !r.ExpiresAt.After(now)
+	return (r.Status == StatusUnused || r.Status == StatusActive || (r.Status == StatusUsed && r.MaxUses == 0)) &&
+		r.ExpiresAt != nil && !r.ExpiresAt.After(now)
 }
 
 func (r *RedeemCode) CanUse() bool {
-	return r.Status == StatusUnused && !r.IsExpired()
+	if r == nil || r.IsDeleted() || r.IsExpired() || r.Status == StatusDisabled || r.Status == StatusExpired {
+		return false
+	}
+	if r.MaxUses > 0 && r.UsedCount >= r.MaxUses {
+		return false
+	}
+	return r.Status == StatusUnused || r.Status == StatusActive || (r.Status == StatusUsed && r.MaxUses == 0 && r.UsedCount > 0)
 }
 
 func GenerateRedeemCode() (string, error) {

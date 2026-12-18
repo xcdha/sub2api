@@ -229,7 +229,7 @@
           <div v-else-if="history.length > 0" class="space-y-3">
             <div
               v-for="item in history"
-              :key="item.id"
+              :key="item.history_id ?? item.id"
               class="flex items-center justify-between rounded-xl bg-gray-50 p-4 dark:bg-dark-800"
             >
               <div class="flex items-center gap-4">

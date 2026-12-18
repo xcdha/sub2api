@@ -20,6 +20,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/predicate"
 	"github.com/Wei-Shaw/sub2api/ent/promocodeusage"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
+	"github.com/Wei-Shaw/sub2api/ent/redeemcoderedemption"
 	"github.com/Wei-Shaw/sub2api/ent/usagelog"
 	"github.com/Wei-Shaw/sub2api/ent/user"
 	"github.com/Wei-Shaw/sub2api/ent/userattributevalue"
@@ -476,6 +477,36 @@ func (_u *UserUpdate) AddRedeemCodes(v ...*RedeemCode) *UserUpdate {
 	return _u.AddRedeemCodeIDs(ids...)
 }
 
+// AddCreatedRedeemCodeIDs adds the "created_redeem_codes" edge to the RedeemCode entity by IDs.
+func (_u *UserUpdate) AddCreatedRedeemCodeIDs(ids ...int64) *UserUpdate {
+	_u.mutation.AddCreatedRedeemCodeIDs(ids...)
+	return _u
+}
+
+// AddCreatedRedeemCodes adds the "created_redeem_codes" edges to the RedeemCode entity.
+func (_u *UserUpdate) AddCreatedRedeemCodes(v ...*RedeemCode) *UserUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCreatedRedeemCodeIDs(ids...)
+}
+
+// AddRedeemCodeRedemptionIDs adds the "redeem_code_redemptions" edge to the RedeemCodeRedemption entity by IDs.
+func (_u *UserUpdate) AddRedeemCodeRedemptionIDs(ids ...int64) *UserUpdate {
+	_u.mutation.AddRedeemCodeRedemptionIDs(ids...)
+	return _u
+}
+
+// AddRedeemCodeRedemptions adds the "redeem_code_redemptions" edges to the RedeemCodeRedemption entity.
+func (_u *UserUpdate) AddRedeemCodeRedemptions(v ...*RedeemCodeRedemption) *UserUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddRedeemCodeRedemptionIDs(ids...)
+}
+
 // AddSubscriptionIDs adds the "subscriptions" edge to the UserSubscription entity by IDs.
 func (_u *UserUpdate) AddSubscriptionIDs(ids ...int64) *UserUpdate {
 	_u.mutation.AddSubscriptionIDs(ids...)
@@ -686,6 +717,48 @@ func (_u *UserUpdate) RemoveRedeemCodes(v ...*RedeemCode) *UserUpdate {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveRedeemCodeIDs(ids...)
+}
+
+// ClearCreatedRedeemCodes clears all "created_redeem_codes" edges to the RedeemCode entity.
+func (_u *UserUpdate) ClearCreatedRedeemCodes() *UserUpdate {
+	_u.mutation.ClearCreatedRedeemCodes()
+	return _u
+}
+
+// RemoveCreatedRedeemCodeIDs removes the "created_redeem_codes" edge to RedeemCode entities by IDs.
+func (_u *UserUpdate) RemoveCreatedRedeemCodeIDs(ids ...int64) *UserUpdate {
+	_u.mutation.RemoveCreatedRedeemCodeIDs(ids...)
+	return _u
+}
+
+// RemoveCreatedRedeemCodes removes "created_redeem_codes" edges to RedeemCode entities.
+func (_u *UserUpdate) RemoveCreatedRedeemCodes(v ...*RedeemCode) *UserUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCreatedRedeemCodeIDs(ids...)
+}
+
+// ClearRedeemCodeRedemptions clears all "redeem_code_redemptions" edges to the RedeemCodeRedemption entity.
+func (_u *UserUpdate) ClearRedeemCodeRedemptions() *UserUpdate {
+	_u.mutation.ClearRedeemCodeRedemptions()
+	return _u
+}
+
+// RemoveRedeemCodeRedemptionIDs removes the "redeem_code_redemptions" edge to RedeemCodeRedemption entities by IDs.
+func (_u *UserUpdate) RemoveRedeemCodeRedemptionIDs(ids ...int64) *UserUpdate {
+	_u.mutation.RemoveRedeemCodeRedemptionIDs(ids...)
+	return _u
+}
+
+// RemoveRedeemCodeRedemptions removes "redeem_code_redemptions" edges to RedeemCodeRedemption entities.
+func (_u *UserUpdate) RemoveRedeemCodeRedemptions(v ...*RedeemCodeRedemption) *UserUpdate {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveRedeemCodeRedemptionIDs(ids...)
 }
 
 // ClearSubscriptions clears all "subscriptions" edges to the UserSubscription entity.
@@ -1199,6 +1272,96 @@ func (_u *UserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(redeemcode.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedRedeemCodesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedRedeemCodesTable,
+			Columns: []string{user.CreatedRedeemCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcode.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCreatedRedeemCodesIDs(); len(nodes) > 0 && !_u.mutation.CreatedRedeemCodesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedRedeemCodesTable,
+			Columns: []string{user.CreatedRedeemCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcode.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedRedeemCodesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedRedeemCodesTable,
+			Columns: []string{user.CreatedRedeemCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcode.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.RedeemCodeRedemptionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.RedeemCodeRedemptionsTable,
+			Columns: []string{user.RedeemCodeRedemptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcoderedemption.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedRedeemCodeRedemptionsIDs(); len(nodes) > 0 && !_u.mutation.RedeemCodeRedemptionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.RedeemCodeRedemptionsTable,
+			Columns: []string{user.RedeemCodeRedemptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcoderedemption.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RedeemCodeRedemptionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.RedeemCodeRedemptionsTable,
+			Columns: []string{user.RedeemCodeRedemptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcoderedemption.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {
@@ -2169,6 +2332,36 @@ func (_u *UserUpdateOne) AddRedeemCodes(v ...*RedeemCode) *UserUpdateOne {
 	return _u.AddRedeemCodeIDs(ids...)
 }
 
+// AddCreatedRedeemCodeIDs adds the "created_redeem_codes" edge to the RedeemCode entity by IDs.
+func (_u *UserUpdateOne) AddCreatedRedeemCodeIDs(ids ...int64) *UserUpdateOne {
+	_u.mutation.AddCreatedRedeemCodeIDs(ids...)
+	return _u
+}
+
+// AddCreatedRedeemCodes adds the "created_redeem_codes" edges to the RedeemCode entity.
+func (_u *UserUpdateOne) AddCreatedRedeemCodes(v ...*RedeemCode) *UserUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCreatedRedeemCodeIDs(ids...)
+}
+
+// AddRedeemCodeRedemptionIDs adds the "redeem_code_redemptions" edge to the RedeemCodeRedemption entity by IDs.
+func (_u *UserUpdateOne) AddRedeemCodeRedemptionIDs(ids ...int64) *UserUpdateOne {
+	_u.mutation.AddRedeemCodeRedemptionIDs(ids...)
+	return _u
+}
+
+// AddRedeemCodeRedemptions adds the "redeem_code_redemptions" edges to the RedeemCodeRedemption entity.
+func (_u *UserUpdateOne) AddRedeemCodeRedemptions(v ...*RedeemCodeRedemption) *UserUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddRedeemCodeRedemptionIDs(ids...)
+}
+
 // AddSubscriptionIDs adds the "subscriptions" edge to the UserSubscription entity by IDs.
 func (_u *UserUpdateOne) AddSubscriptionIDs(ids ...int64) *UserUpdateOne {
 	_u.mutation.AddSubscriptionIDs(ids...)
@@ -2379,6 +2572,48 @@ func (_u *UserUpdateOne) RemoveRedeemCodes(v ...*RedeemCode) *UserUpdateOne {
 		ids[i] = v[i].ID
 	}
 	return _u.RemoveRedeemCodeIDs(ids...)
+}
+
+// ClearCreatedRedeemCodes clears all "created_redeem_codes" edges to the RedeemCode entity.
+func (_u *UserUpdateOne) ClearCreatedRedeemCodes() *UserUpdateOne {
+	_u.mutation.ClearCreatedRedeemCodes()
+	return _u
+}
+
+// RemoveCreatedRedeemCodeIDs removes the "created_redeem_codes" edge to RedeemCode entities by IDs.
+func (_u *UserUpdateOne) RemoveCreatedRedeemCodeIDs(ids ...int64) *UserUpdateOne {
+	_u.mutation.RemoveCreatedRedeemCodeIDs(ids...)
+	return _u
+}
+
+// RemoveCreatedRedeemCodes removes "created_redeem_codes" edges to RedeemCode entities.
+func (_u *UserUpdateOne) RemoveCreatedRedeemCodes(v ...*RedeemCode) *UserUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCreatedRedeemCodeIDs(ids...)
+}
+
+// ClearRedeemCodeRedemptions clears all "redeem_code_redemptions" edges to the RedeemCodeRedemption entity.
+func (_u *UserUpdateOne) ClearRedeemCodeRedemptions() *UserUpdateOne {
+	_u.mutation.ClearRedeemCodeRedemptions()
+	return _u
+}
+
+// RemoveRedeemCodeRedemptionIDs removes the "redeem_code_redemptions" edge to RedeemCodeRedemption entities by IDs.
+func (_u *UserUpdateOne) RemoveRedeemCodeRedemptionIDs(ids ...int64) *UserUpdateOne {
+	_u.mutation.RemoveRedeemCodeRedemptionIDs(ids...)
+	return _u
+}
+
+// RemoveRedeemCodeRedemptions removes "redeem_code_redemptions" edges to RedeemCodeRedemption entities.
+func (_u *UserUpdateOne) RemoveRedeemCodeRedemptions(v ...*RedeemCodeRedemption) *UserUpdateOne {
+	ids := make([]int64, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveRedeemCodeRedemptionIDs(ids...)
 }
 
 // ClearSubscriptions clears all "subscriptions" edges to the UserSubscription entity.
@@ -2922,6 +3157,96 @@ func (_u *UserUpdateOne) sqlSave(ctx context.Context) (_node *User, err error) {
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(redeemcode.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreatedRedeemCodesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedRedeemCodesTable,
+			Columns: []string{user.CreatedRedeemCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcode.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCreatedRedeemCodesIDs(); len(nodes) > 0 && !_u.mutation.CreatedRedeemCodesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedRedeemCodesTable,
+			Columns: []string{user.CreatedRedeemCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcode.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreatedRedeemCodesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.CreatedRedeemCodesTable,
+			Columns: []string{user.CreatedRedeemCodesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcode.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.RedeemCodeRedemptionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.RedeemCodeRedemptionsTable,
+			Columns: []string{user.RedeemCodeRedemptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcoderedemption.FieldID, field.TypeInt64),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedRedeemCodeRedemptionsIDs(); len(nodes) > 0 && !_u.mutation.RedeemCodeRedemptionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.RedeemCodeRedemptionsTable,
+			Columns: []string{user.RedeemCodeRedemptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcoderedemption.FieldID, field.TypeInt64),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RedeemCodeRedemptionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   user.RedeemCodeRedemptionsTable,
+			Columns: []string{user.RedeemCodeRedemptionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(redeemcoderedemption.FieldID, field.TypeInt64),
 			},
 		}
 		for _, k := range nodes {

@@ -1462,6 +1462,9 @@ var (
 		{Name: "type", Type: field.TypeString, Size: 20, Default: "balance"},
 		{Name: "value", Type: field.TypeFloat64, Default: 0, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
 		{Name: "status", Type: field.TypeString, Size: 20, Default: "unused"},
+		{Name: "max_uses", Type: field.TypeInt, Default: 1},
+		{Name: "used_count", Type: field.TypeInt, Default: 0},
+		{Name: "source", Type: field.TypeString, Size: 40, Default: "legacy"},
 		{Name: "used_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
 		{Name: "notes", Type: field.TypeString, Nullable: true, SchemaType: map[string]string{"postgres": "text"}},
 		{Name: "created_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
@@ -1469,6 +1472,7 @@ var (
 		{Name: "validity_days", Type: field.TypeInt, Default: 30},
 		{Name: "group_id", Type: field.TypeInt64, Nullable: true},
 		{Name: "used_by", Type: field.TypeInt64, Nullable: true},
+		{Name: "created_by_user_id", Type: field.TypeInt64, Nullable: true},
 	}
 	// RedeemCodesTable holds the schema information for the "redeem_codes" table.
 	RedeemCodesTable = &schema.Table{
@@ -1478,13 +1482,19 @@ var (
 		ForeignKeys: []*schema.ForeignKey{
 			{
 				Symbol:     "redeem_codes_groups_redeem_codes",
-				Columns:    []*schema.Column{RedeemCodesColumns[10]},
+				Columns:    []*schema.Column{RedeemCodesColumns[13]},
 				RefColumns: []*schema.Column{GroupsColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
 			{
 				Symbol:     "redeem_codes_users_redeem_codes",
-				Columns:    []*schema.Column{RedeemCodesColumns[11]},
+				Columns:    []*schema.Column{RedeemCodesColumns[14]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+			{
+				Symbol:     "redeem_codes_users_created_redeem_codes",
+				Columns:    []*schema.Column{RedeemCodesColumns[15]},
 				RefColumns: []*schema.Column{UsersColumns[0]},
 				OnDelete:   schema.SetNull,
 			},
@@ -1498,17 +1508,75 @@ var (
 			{
 				Name:    "redeemcode_used_by",
 				Unique:  false,
-				Columns: []*schema.Column{RedeemCodesColumns[11]},
+				Columns: []*schema.Column{RedeemCodesColumns[14]},
 			},
 			{
 				Name:    "redeemcode_group_id",
 				Unique:  false,
-				Columns: []*schema.Column{RedeemCodesColumns[10]},
+				Columns: []*schema.Column{RedeemCodesColumns[13]},
 			},
 			{
 				Name:    "redeemcode_expires_at",
 				Unique:  false,
-				Columns: []*schema.Column{RedeemCodesColumns[8]},
+				Columns: []*schema.Column{RedeemCodesColumns[11]},
+			},
+		},
+	}
+	// RedeemCodeRedemptionsColumns holds the columns for the "redeem_code_redemptions" table.
+	RedeemCodeRedemptionsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeInt64, Increment: true},
+		{Name: "redeem_code_id", Type: field.TypeInt64},
+		{Name: "code", Type: field.TypeString, Size: 32, Default: ""},
+		{Name: "notes", Type: field.TypeString, Default: "", SchemaType: map[string]string{"postgres": "text"}},
+		{Name: "code_created_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "expires_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "group_name", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "user_email", Type: field.TypeString, Size: 255, Default: ""},
+		{Name: "redeemed_at", Type: field.TypeTime, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "released_at", Type: field.TypeTime, Nullable: true, SchemaType: map[string]string{"postgres": "timestamptz"}},
+		{Name: "type", Type: field.TypeString, Size: 20},
+		{Name: "value", Type: field.TypeFloat64, SchemaType: map[string]string{"postgres": "decimal(20,8)"}},
+		{Name: "group_id", Type: field.TypeInt64, Nullable: true},
+		{Name: "validity_days", Type: field.TypeInt, Default: 0},
+		{Name: "source", Type: field.TypeString, Size: 40, Default: "redeem"},
+		{Name: "user_id", Type: field.TypeInt64, Nullable: true},
+	}
+	// RedeemCodeRedemptionsTable holds the schema information for the "redeem_code_redemptions" table.
+	RedeemCodeRedemptionsTable = &schema.Table{
+		Name:       "redeem_code_redemptions",
+		Columns:    RedeemCodeRedemptionsColumns,
+		PrimaryKey: []*schema.Column{RedeemCodeRedemptionsColumns[0]},
+		ForeignKeys: []*schema.ForeignKey{
+			{
+				Symbol:     "redeem_code_redemptions_users_redeem_code_redemptions",
+				Columns:    []*schema.Column{RedeemCodeRedemptionsColumns[15]},
+				RefColumns: []*schema.Column{UsersColumns[0]},
+				OnDelete:   schema.SetNull,
+			},
+		},
+		Indexes: []*schema.Index{
+			{
+				Name:    "redeemcoderedemption_redeem_code_id_user_id",
+				Unique:  true,
+				Columns: []*schema.Column{RedeemCodeRedemptionsColumns[1], RedeemCodeRedemptionsColumns[15]},
+				Annotation: &entsql.IndexAnnotation{
+					Where: "released_at IS NULL AND user_id IS NOT NULL",
+				},
+			},
+			{
+				Name:    "redeemcoderedemption_code_redeemed_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{RedeemCodeRedemptionsColumns[2], RedeemCodeRedemptionsColumns[8], RedeemCodeRedemptionsColumns[0]},
+			},
+			{
+				Name:    "redeemcoderedemption_user_id_redeemed_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{RedeemCodeRedemptionsColumns[15], RedeemCodeRedemptionsColumns[8], RedeemCodeRedemptionsColumns[0]},
+			},
+			{
+				Name:    "redeemcoderedemption_redeem_code_id_redeemed_at_id",
+				Unique:  false,
+				Columns: []*schema.Column{RedeemCodeRedemptionsColumns[1], RedeemCodeRedemptionsColumns[8], RedeemCodeRedemptionsColumns[0]},
 			},
 		},
 	}
@@ -2121,6 +2189,7 @@ var (
 		PromoCodeUsagesTable,
 		ProxiesTable,
 		RedeemCodesTable,
+		RedeemCodeRedemptionsTable,
 		SecuritySecretsTable,
 		SettingsTable,
 		SubscriptionPlansTable,
@@ -2238,8 +2307,13 @@ func init() {
 	}
 	RedeemCodesTable.ForeignKeys[0].RefTable = GroupsTable
 	RedeemCodesTable.ForeignKeys[1].RefTable = UsersTable
+	RedeemCodesTable.ForeignKeys[2].RefTable = UsersTable
 	RedeemCodesTable.Annotation = &entsql.Annotation{
 		Table: "redeem_codes",
+	}
+	RedeemCodeRedemptionsTable.ForeignKeys[0].RefTable = UsersTable
+	RedeemCodeRedemptionsTable.Annotation = &entsql.Annotation{
+		Table: "redeem_code_redemptions",
 	}
 	SecuritySecretsTable.Annotation = &entsql.Annotation{
 		Table: "security_secrets",

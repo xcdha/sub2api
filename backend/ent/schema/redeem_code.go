@@ -16,13 +16,6 @@ import (
 
 // RedeemCode holds the schema definition for the RedeemCode entity.
 //
-// 删除策略：硬删除
-// RedeemCode 使用硬删除而非软删除，原因如下：
-//   - 兑换码具有一次性使用特性，删除后无需保留历史记录
-//   - 已使用的兑换码通过 status 和 used_at 字段追踪，无需依赖软删除
-//   - 减少数据库存储压力和查询复杂度
-//
-// 如需审计已删除的兑换码，建议在删除前将关键信息写入审计日志表。
 type RedeemCode struct {
 	ent.Schema
 }
@@ -48,6 +41,16 @@ func (RedeemCode) Fields() []ent.Field {
 		field.String("status").
 			MaxLen(20).
 			Default(domain.StatusUnused),
+		field.Int("max_uses").
+			Default(1),
+		field.Int("used_count").
+			Default(0),
+		field.String("source").
+			MaxLen(40).
+			Default("legacy"),
+		field.Int64("created_by_user_id").
+			Optional().
+			Nillable(),
 		field.Int64("used_by").
 			Optional().
 			Nillable(),
@@ -81,6 +84,11 @@ func (RedeemCode) Edges() []ent.Edge {
 			Ref("redeem_codes").
 			Field("used_by").
 			Unique(),
+		edge.From("created_by", User.Type).
+			Ref("created_redeem_codes").
+			Field("created_by_user_id").
+			Unique().
+			Annotations(entsql.OnDelete(entsql.SetNull)),
 		edge.From("group", Group.Type).
 			Ref("redeem_codes").
 			Field("group_id").

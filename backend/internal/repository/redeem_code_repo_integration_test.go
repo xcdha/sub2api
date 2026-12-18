@@ -344,9 +344,9 @@ func (s *RedeemCodeRepoSuite) TestBatchUpdate_UsedCodeRejectsSensitiveFields() {
 		Status: service.StatusUsed,
 	}
 	s.Require().NoError(s.repo.Create(s.ctx, code))
-	status := service.StatusDisabled
+	newType := service.RedeemTypeConcurrency
 
-	_, err := s.repo.BatchUpdate(s.ctx, []int64{code.ID}, service.RedeemCodeBatchUpdateFields{Status: &status})
+	_, err := s.repo.BatchUpdate(s.ctx, []int64{code.ID}, service.RedeemCodeBatchUpdateFields{Type: &newType})
 	s.Require().Error(err)
 	s.Require().True(errors.Is(err, service.ErrRedeemCodeUsed))
 
@@ -397,6 +397,163 @@ func (s *RedeemCodeRepoSuite) TestUse_AlreadyUsed() {
 	s.Require().ErrorIs(err, service.ErrRedeemCodeUsed)
 }
 
+func (s *RedeemCodeRepoSuite) TestReusableCodePerUserUniquenessAndMaxUses() {
+	first := s.createUser(uniqueTestValue(s.T(), "reusable-first") + "@example.com")
+	second := s.createUser(uniqueTestValue(s.T(), "reusable-second") + "@example.com")
+	third := s.createUser(uniqueTestValue(s.T(), "reusable-third") + "@example.com")
+	code := &service.RedeemCode{Code: "REUSABLE-LIMIT-2", Type: service.RedeemTypeBalance, Value: 7.5, Status: service.StatusUnused, MaxUses: 2, Source: "admin_generated"}
+	s.Require().NoError(s.repo.Create(s.ctx, code))
+
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, first.ID))
+	s.Require().ErrorIs(s.repo.Use(s.ctx, code.ID, first.ID), service.ErrRedeemCodeUsed)
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, second.ID))
+	s.Require().ErrorIs(s.repo.Use(s.ctx, code.ID, third.ID), service.ErrRedeemCodeUsed)
+
+	got, err := s.repo.GetByID(s.ctx, code.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(2, got.UsedCount)
+	s.Require().Equal(service.StatusUsed, got.Status)
+	s.Require().Equal(second.ID, *got.UsedBy)
+	history, page, err := s.repo.ListRedemptionsByCode(s.ctx, code.ID, pagination.PaginationParams{Page: 1, PageSize: 10})
+	s.Require().NoError(err)
+	s.Require().Equal(int64(2), page.Total)
+	s.Require().Len(history, 2)
+	s.Require().ElementsMatch([]string{first.Email, second.Email}, []string{history[0].UserEmail, history[1].UserEmail})
+}
+
+func (s *RedeemCodeRepoSuite) TestReusableUnlimitedCodeCanBeUsedByMultipleUsers() {
+	first := s.createUser(uniqueTestValue(s.T(), "unlimited-first") + "@example.com")
+	second := s.createUser(uniqueTestValue(s.T(), "unlimited-second") + "@example.com")
+	code := &service.RedeemCode{Code: "REUSABLE-UNLIMITED", Type: service.RedeemTypeBalance, Value: 2, Status: service.StatusUnused, MaxUses: 0, Source: "admin_generated"}
+	s.Require().NoError(s.repo.Create(s.ctx, code))
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, first.ID))
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, second.ID))
+	got, err := s.repo.GetByID(s.ctx, code.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(2, got.UsedCount)
+	s.Require().Equal(service.StatusActive, got.Status)
+	history, page, err := s.repo.ListRedemptionsByCode(s.ctx, code.ID, pagination.PaginationParams{Page: 1, PageSize: 10})
+	s.Require().NoError(err)
+	s.Require().Equal(int64(2), page.Total)
+	s.Require().Len(history, 2)
+	s.Require().ElementsMatch([]string{first.Email, second.Email}, []string{history[0].UserEmail, history[1].UserEmail})
+	s.Require().ErrorIs(s.repo.Use(s.ctx, code.ID, first.ID), service.ErrRedeemCodeUsed)
+}
+
+func (s *RedeemCodeRepoSuite) TestInvitationRollbackKeepsReleasedLedgerAndAllowsRetry() {
+	user := s.createUser(uniqueTestValue(s.T(), "invitation-release") + "@example.com")
+	code := &service.RedeemCode{Code: "INVITE-RELEASE-RETRY", Type: service.RedeemTypeInvitation, Status: service.StatusUnused, MaxUses: 1, Source: "invitation"}
+	s.Require().NoError(s.repo.Create(s.ctx, code))
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, user.ID))
+	s.Require().NoError(s.repo.RestoreInvitationUse(s.ctx, code.ID, user.ID))
+	archived, _, err := s.repo.ListRedemptionsByCode(s.ctx, code.ID, pagination.PaginationParams{Page: 1, PageSize: 10})
+	s.Require().NoError(err)
+	s.Require().Len(archived, 1)
+	s.Require().NotNil(archived[0].ReleasedAt)
+	s.Require().NotNil(archived[0].UserID)
+	s.Require().Equal(user.ID, *archived[0].UserID)
+	current, err := s.repo.GetByID(s.ctx, code.ID)
+	s.Require().NoError(err)
+	s.Require().Equal(0, current.UsedCount)
+	s.Require().Equal(service.StatusUnused, current.Status)
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, user.ID))
+	all, page, err := s.repo.ListRedemptionsByCode(s.ctx, code.ID, pagination.PaginationParams{Page: 1, PageSize: 10})
+	s.Require().NoError(err)
+	s.Require().Equal(int64(2), page.Total)
+	s.Require().Len(all, 2)
+}
+
+func (s *RedeemCodeRepoSuite) TestHardDeletePreservesLedgerAndReservesCodeIdentity() {
+	user := s.createUser(uniqueTestValue(s.T(), "hard-delete-ledger") + "@example.com")
+	code := &service.RedeemCode{Code: "REUSABLE-DELETE-AFTER-USE", Type: service.RedeemTypeBalance, Value: 5, Status: service.StatusUnused, MaxUses: 3, Source: "admin_generated"}
+	s.Require().NoError(s.repo.Create(s.ctx, code))
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, user.ID))
+	s.Require().NoError(s.repo.Delete(s.ctx, code.ID))
+	_, err := s.repo.GetByID(s.ctx, code.ID)
+	s.Require().ErrorIs(err, service.ErrRedeemCodeNotFound)
+	if err := s.repo.Use(s.ctx, code.ID, s.createUser(uniqueTestValue(s.T(), "hard-delete-attempt")+"@example.com").ID); !errors.Is(err, service.ErrRedeemCodeNotFound) {
+		s.Require().Error(err)
+	}
+	active, _, err := s.repo.ListWithFilters(s.ctx, pagination.PaginationParams{Page: 1, PageSize: 20}, "", "", code.Code)
+	s.Require().NoError(err)
+	s.Require().Empty(active)
+	tombstone, err := s.repo.GetByCode(s.ctx, code.Code)
+	s.Require().NoError(err)
+	s.Require().Equal(service.StatusDeleted, tombstone.Status)
+	s.Require().Equal(1, tombstone.UsedCount)
+	s.Require().ErrorIs(s.repo.Create(s.ctx, &service.RedeemCode{Code: code.Code, Type: service.RedeemTypeBalance, Value: 50, Status: service.StatusUnused, MaxUses: 1}), service.ErrRedeemCodeInvalid)
+	history, page, err := s.repo.ListRedemptionsByCode(s.ctx, code.ID, pagination.PaginationParams{Page: 1, PageSize: 20})
+	s.Require().NoError(err)
+	s.Require().Equal(int64(1), page.Total)
+	s.Require().Len(history, 1)
+	s.Require().Equal(code.Code, history[0].Code)
+	s.Require().Equal(user.Email, history[0].UserEmail)
+	userHistory, userPage, err := s.repo.ListByUserPaginated(s.ctx, user.ID, pagination.PaginationParams{Page: 1, PageSize: 20}, "")
+	s.Require().NoError(err)
+	s.Require().Equal(int64(1), userPage.Total)
+	s.Require().Len(userHistory, 1)
+	s.Require().Equal(code.Code, userHistory[0].Code)
+	s.Require().Equal(service.StatusUsed, userHistory[0].Status)
+}
+
+func (s *RedeemCodeRepoSuite) TestDeletedUnusedPaymentCodeCanBeRecreatedForSameOrder() {
+	user := s.createUser(uniqueTestValue(s.T(), "payment-code-recovery") + "@example.com")
+	paymentCode := &service.RedeemCode{Code: "PAYMENT-RECOVER-ORDER-77", Type: service.RedeemTypeBalance, Value: 25, Status: service.StatusUnused, MaxUses: 1, Source: "payment"}
+	s.Require().NoError(s.repo.Create(s.ctx, paymentCode))
+	oldID := paymentCode.ID
+	s.Require().NoError(s.repo.Delete(s.ctx, oldID))
+	deleted, err := s.repo.GetByCode(s.ctx, paymentCode.Code)
+	s.Require().NoError(err)
+	s.Require().Equal(service.StatusDeleted, deleted.Status)
+	s.Require().Zero(deleted.UsedCount)
+
+	retry := &service.RedeemCode{Code: paymentCode.Code, Type: service.RedeemTypeBalance, Value: 25, Status: service.StatusUnused, MaxUses: 1, Source: "payment"}
+	s.Require().NoError(s.repo.Create(s.ctx, retry))
+	s.Require().NotEqual(oldID, retry.ID)
+	s.Require().NoError(s.repo.Use(s.ctx, retry.ID, user.ID))
+	replayed, err := s.repo.GetByCode(s.ctx, retry.Code)
+	s.Require().NoError(err)
+	s.Require().Equal(retry.ID, replayed.ID)
+	s.Require().Equal(service.StatusUsed, replayed.Status)
+	s.Require().Equal(1, replayed.UsedCount)
+	s.Require().NotNil(replayed.UsedBy)
+	s.Require().Equal(user.ID, *replayed.UsedBy)
+}
+
+func (s *RedeemCodeRepoSuite) TestReusableCodeCanEditValueButKeepsEachUseSnapshot() {
+	first := s.createUser(uniqueTestValue(s.T(), "edit-use-first") + "@example.com")
+	second := s.createUser(uniqueTestValue(s.T(), "edit-use-second") + "@example.com")
+	code := &service.RedeemCode{Code: "REUSABLE-EDIT-VALUE", Type: service.RedeemTypeBalance, Value: 3, Status: service.StatusUnused, MaxUses: 3, Source: "admin_generated"}
+	s.Require().NoError(s.repo.Create(s.ctx, code))
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, first.ID))
+	newValue := 7.0
+	s.Require().NoError(s.repo.UpdateFields(s.ctx, code.ID, service.RedeemCodeUpdateFields{Value: &newValue}))
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, second.ID))
+	history, page, err := s.repo.ListRedemptionsByCode(s.ctx, code.ID, pagination.PaginationParams{Page: 1, PageSize: 10})
+	s.Require().NoError(err)
+	s.Require().Equal(int64(2), page.Total)
+	values := map[string]float64{}
+	for _, row := range history {
+		values[row.UserEmail] = row.Value
+	}
+	s.Require().Equal(float64(3), values[first.Email])
+	s.Require().Equal(float64(7), values[second.Email])
+	newType := service.RedeemTypeConcurrency
+	s.Require().NoError(s.repo.UpdateFields(s.ctx, code.ID, service.RedeemCodeUpdateFields{Type: &newType, Value: &newValue}))
+	third := s.createUser(uniqueTestValue(s.T(), "edit-use-third") + "@example.com")
+	s.Require().NoError(s.repo.Use(s.ctx, code.ID, third.ID))
+	history, page, err = s.repo.ListRedemptionsByCode(s.ctx, code.ID, pagination.PaginationParams{Page: 1, PageSize: 10})
+	s.Require().NoError(err)
+	s.Require().Equal(int64(3), page.Total)
+	currentTypes := map[string]string{}
+	for _, row := range history {
+		if row.UserID != nil && *row.UserID == third.ID {
+			currentTypes[row.UserEmail] = row.Type
+		}
+	}
+	s.Require().Equal(service.RedeemTypeConcurrency, currentTypes[third.Email])
+}
+
 // --- ListByUser ---
 
 func (s *RedeemCodeRepoSuite) TestListByUser() {
@@ -404,29 +561,12 @@ func (s *RedeemCodeRepoSuite) TestListByUser() {
 	base := time.Date(2025, 1, 1, 12, 0, 0, 0, time.UTC)
 
 	usedAt1 := base
-	_, err := s.client.RedeemCode.Create().
-		SetCode("USER-1").
-		SetType(service.RedeemTypeBalance).
-		SetStatus(service.StatusUsed).
-		SetValue(0).
-		SetNotes("").
-		SetValidityDays(30).
-		SetUsedBy(user.ID).
-		SetUsedAt(usedAt1).
-		Save(s.ctx)
+	usedBy := user.ID
+	err := s.repo.Create(s.ctx, &service.RedeemCode{Code: "USER-1", Type: service.RedeemTypeBalance, Status: service.StatusUsed, Value: 0, UsedBy: &usedBy, UsedAt: &usedAt1, MaxUses: 1, UsedCount: 1})
 	s.Require().NoError(err)
 
-	usedAt2 := base.Add(1 * time.Hour)
-	_, err = s.client.RedeemCode.Create().
-		SetCode("USER-2").
-		SetType(service.RedeemTypeBalance).
-		SetStatus(service.StatusUsed).
-		SetValue(0).
-		SetNotes("").
-		SetValidityDays(30).
-		SetUsedBy(user.ID).
-		SetUsedAt(usedAt2).
-		Save(s.ctx)
+	usedAt2 := base.Add(time.Hour)
+	err = s.repo.Create(s.ctx, &service.RedeemCode{Code: "USER-2", Type: service.RedeemTypeBalance, Status: service.StatusUsed, Value: 0, UsedBy: &usedBy, UsedAt: &usedAt2, MaxUses: 1, UsedCount: 1})
 	s.Require().NoError(err)
 
 	codes, err := s.repo.ListByUser(s.ctx, user.ID, 10)
@@ -441,17 +581,9 @@ func (s *RedeemCodeRepoSuite) TestListByUser_WithGroupPreload() {
 	user := s.createUser(uniqueTestValue(s.T(), "grp") + "@example.com")
 	group := s.createGroup(uniqueTestValue(s.T(), "g-listby"))
 
-	_, err := s.client.RedeemCode.Create().
-		SetCode("WITH-GRP").
-		SetType(service.RedeemTypeSubscription).
-		SetStatus(service.StatusUsed).
-		SetValue(0).
-		SetNotes("").
-		SetValidityDays(30).
-		SetUsedBy(user.ID).
-		SetUsedAt(time.Now()).
-		SetGroupID(group.ID).
-		Save(s.ctx)
+	usedBy := user.ID
+	usedAt := time.Now().UTC()
+	err := s.repo.Create(s.ctx, &service.RedeemCode{Code: "WITH-GRP", Type: service.RedeemTypeSubscription, Status: service.StatusUsed, Value: 0, UsedBy: &usedBy, UsedAt: &usedAt, MaxUses: 1, UsedCount: 1, ValidityDays: 30, GroupID: &group.ID})
 	s.Require().NoError(err)
 
 	codes, err := s.repo.ListByUser(s.ctx, user.ID, 10)
@@ -463,16 +595,9 @@ func (s *RedeemCodeRepoSuite) TestListByUser_WithGroupPreload() {
 
 func (s *RedeemCodeRepoSuite) TestListByUser_DefaultLimit() {
 	user := s.createUser(uniqueTestValue(s.T(), "deflimit") + "@example.com")
-	_, err := s.client.RedeemCode.Create().
-		SetCode("DEF-LIM").
-		SetType(service.RedeemTypeBalance).
-		SetStatus(service.StatusUsed).
-		SetValue(0).
-		SetNotes("").
-		SetValidityDays(30).
-		SetUsedBy(user.ID).
-		SetUsedAt(time.Now()).
-		Save(s.ctx)
+	usedBy := user.ID
+	usedAt := time.Now().UTC()
+	err := s.repo.Create(s.ctx, &service.RedeemCode{Code: "DEF-LIM", Type: service.RedeemTypeBalance, Status: service.StatusUsed, Value: 0, UsedBy: &usedBy, UsedAt: &usedAt, MaxUses: 1, UsedCount: 1})
 	s.Require().NoError(err)
 
 	// limit <= 0 should default to 10

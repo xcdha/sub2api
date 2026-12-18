@@ -567,12 +567,15 @@ type UpdateProxyInput struct {
 }
 
 type GenerateRedeemCodesInput struct {
-	Count        int
-	Type         string
-	Value        float64
-	GroupID      *int64 // 订阅类型专用：关联的分组ID
-	ValidityDays int    // 订阅类型专用：有效天数
-	ExpiresAt    *time.Time
+	Count           int
+	Type            string
+	Value           float64
+	MaxUses         *int
+	Source          string
+	CreatedByUserID *int64
+	GroupID         *int64 // subscription code
+	ValidityDays    int    // subscription code
+	ExpiresAt       *time.Time
 }
 
 type ProxyBatchDeleteResult struct {

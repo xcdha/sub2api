@@ -40,6 +40,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/promocodeusage"
 	"github.com/Wei-Shaw/sub2api/ent/proxy"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
+	"github.com/Wei-Shaw/sub2api/ent/redeemcoderedemption"
 	"github.com/Wei-Shaw/sub2api/ent/securitysecret"
 	"github.com/Wei-Shaw/sub2api/ent/setting"
 	"github.com/Wei-Shaw/sub2api/ent/subscriptionplan"
@@ -91,6 +92,7 @@ const (
 	TypePromoCodeUsage                = "PromoCodeUsage"
 	TypeProxy                         = "Proxy"
 	TypeRedeemCode                    = "RedeemCode"
+	TypeRedeemCodeRedemption          = "RedeemCodeRedemption"
 	TypeSecuritySecret                = "SecuritySecret"
 	TypeSetting                       = "Setting"
 	TypeSubscriptionPlan              = "SubscriptionPlan"
@@ -39032,28 +39034,35 @@ func (m *ProxyMutation) ResetEdge(name string) error {
 // RedeemCodeMutation represents an operation that mutates the RedeemCode nodes in the graph.
 type RedeemCodeMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *int64
-	code             *string
-	_type            *string
-	value            *float64
-	addvalue         *float64
-	status           *string
-	used_at          *time.Time
-	notes            *string
-	created_at       *time.Time
-	expires_at       *time.Time
-	validity_days    *int
-	addvalidity_days *int
-	clearedFields    map[string]struct{}
-	user             *int64
-	cleareduser      bool
-	group            *int64
-	clearedgroup     bool
-	done             bool
-	oldValue         func(context.Context) (*RedeemCode, error)
-	predicates       []predicate.RedeemCode
+	op                Op
+	typ               string
+	id                *int64
+	code              *string
+	_type             *string
+	value             *float64
+	addvalue          *float64
+	status            *string
+	max_uses          *int
+	addmax_uses       *int
+	used_count        *int
+	addused_count     *int
+	source            *string
+	used_at           *time.Time
+	notes             *string
+	created_at        *time.Time
+	expires_at        *time.Time
+	validity_days     *int
+	addvalidity_days  *int
+	clearedFields     map[string]struct{}
+	user              *int64
+	cleareduser       bool
+	created_by        *int64
+	clearedcreated_by bool
+	group             *int64
+	clearedgroup      bool
+	done              bool
+	oldValue          func(context.Context) (*RedeemCode, error)
+	predicates        []predicate.RedeemCode
 }
 
 var _ ent.Mutation = (*RedeemCodeMutation)(nil)
@@ -39316,6 +39325,203 @@ func (m *RedeemCodeMutation) OldStatus(ctx context.Context) (v string, err error
 // ResetStatus resets all changes to the "status" field.
 func (m *RedeemCodeMutation) ResetStatus() {
 	m.status = nil
+}
+
+// SetMaxUses sets the "max_uses" field.
+func (m *RedeemCodeMutation) SetMaxUses(i int) {
+	m.max_uses = &i
+	m.addmax_uses = nil
+}
+
+// MaxUses returns the value of the "max_uses" field in the mutation.
+func (m *RedeemCodeMutation) MaxUses() (r int, exists bool) {
+	v := m.max_uses
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldMaxUses returns the old "max_uses" field's value of the RedeemCode entity.
+// If the RedeemCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeMutation) OldMaxUses(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldMaxUses is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldMaxUses requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldMaxUses: %w", err)
+	}
+	return oldValue.MaxUses, nil
+}
+
+// AddMaxUses adds i to the "max_uses" field.
+func (m *RedeemCodeMutation) AddMaxUses(i int) {
+	if m.addmax_uses != nil {
+		*m.addmax_uses += i
+	} else {
+		m.addmax_uses = &i
+	}
+}
+
+// AddedMaxUses returns the value that was added to the "max_uses" field in this mutation.
+func (m *RedeemCodeMutation) AddedMaxUses() (r int, exists bool) {
+	v := m.addmax_uses
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetMaxUses resets all changes to the "max_uses" field.
+func (m *RedeemCodeMutation) ResetMaxUses() {
+	m.max_uses = nil
+	m.addmax_uses = nil
+}
+
+// SetUsedCount sets the "used_count" field.
+func (m *RedeemCodeMutation) SetUsedCount(i int) {
+	m.used_count = &i
+	m.addused_count = nil
+}
+
+// UsedCount returns the value of the "used_count" field in the mutation.
+func (m *RedeemCodeMutation) UsedCount() (r int, exists bool) {
+	v := m.used_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUsedCount returns the old "used_count" field's value of the RedeemCode entity.
+// If the RedeemCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeMutation) OldUsedCount(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUsedCount is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUsedCount requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUsedCount: %w", err)
+	}
+	return oldValue.UsedCount, nil
+}
+
+// AddUsedCount adds i to the "used_count" field.
+func (m *RedeemCodeMutation) AddUsedCount(i int) {
+	if m.addused_count != nil {
+		*m.addused_count += i
+	} else {
+		m.addused_count = &i
+	}
+}
+
+// AddedUsedCount returns the value that was added to the "used_count" field in this mutation.
+func (m *RedeemCodeMutation) AddedUsedCount() (r int, exists bool) {
+	v := m.addused_count
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetUsedCount resets all changes to the "used_count" field.
+func (m *RedeemCodeMutation) ResetUsedCount() {
+	m.used_count = nil
+	m.addused_count = nil
+}
+
+// SetSource sets the "source" field.
+func (m *RedeemCodeMutation) SetSource(s string) {
+	m.source = &s
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *RedeemCodeMutation) Source() (r string, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the RedeemCode entity.
+// If the RedeemCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeMutation) OldSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *RedeemCodeMutation) ResetSource() {
+	m.source = nil
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (m *RedeemCodeMutation) SetCreatedByUserID(i int64) {
+	m.created_by = &i
+}
+
+// CreatedByUserID returns the value of the "created_by_user_id" field in the mutation.
+func (m *RedeemCodeMutation) CreatedByUserID() (r int64, exists bool) {
+	v := m.created_by
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedByUserID returns the old "created_by_user_id" field's value of the RedeemCode entity.
+// If the RedeemCode object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeMutation) OldCreatedByUserID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedByUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedByUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedByUserID: %w", err)
+	}
+	return oldValue.CreatedByUserID, nil
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (m *RedeemCodeMutation) ClearCreatedByUserID() {
+	m.created_by = nil
+	m.clearedFields[redeemcode.FieldCreatedByUserID] = struct{}{}
+}
+
+// CreatedByUserIDCleared returns if the "created_by_user_id" field was cleared in this mutation.
+func (m *RedeemCodeMutation) CreatedByUserIDCleared() bool {
+	_, ok := m.clearedFields[redeemcode.FieldCreatedByUserID]
+	return ok
+}
+
+// ResetCreatedByUserID resets all changes to the "created_by_user_id" field.
+func (m *RedeemCodeMutation) ResetCreatedByUserID() {
+	m.created_by = nil
+	delete(m.clearedFields, redeemcode.FieldCreatedByUserID)
 }
 
 // SetUsedBy sets the "used_by" field.
@@ -39695,6 +39901,46 @@ func (m *RedeemCodeMutation) ResetUser() {
 	m.cleareduser = false
 }
 
+// SetCreatedByID sets the "created_by" edge to the User entity by id.
+func (m *RedeemCodeMutation) SetCreatedByID(id int64) {
+	m.created_by = &id
+}
+
+// ClearCreatedBy clears the "created_by" edge to the User entity.
+func (m *RedeemCodeMutation) ClearCreatedBy() {
+	m.clearedcreated_by = true
+	m.clearedFields[redeemcode.FieldCreatedByUserID] = struct{}{}
+}
+
+// CreatedByCleared reports if the "created_by" edge to the User entity was cleared.
+func (m *RedeemCodeMutation) CreatedByCleared() bool {
+	return m.CreatedByUserIDCleared() || m.clearedcreated_by
+}
+
+// CreatedByID returns the "created_by" edge ID in the mutation.
+func (m *RedeemCodeMutation) CreatedByID() (id int64, exists bool) {
+	if m.created_by != nil {
+		return *m.created_by, true
+	}
+	return
+}
+
+// CreatedByIDs returns the "created_by" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CreatedByID instead. It exists only for internal usage by the builders.
+func (m *RedeemCodeMutation) CreatedByIDs() (ids []int64) {
+	if id := m.created_by; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCreatedBy resets all changes to the "created_by" edge.
+func (m *RedeemCodeMutation) ResetCreatedBy() {
+	m.created_by = nil
+	m.clearedcreated_by = false
+}
+
 // ClearGroup clears the "group" edge to the Group entity.
 func (m *RedeemCodeMutation) ClearGroup() {
 	m.clearedgroup = true
@@ -39756,7 +40002,7 @@ func (m *RedeemCodeMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *RedeemCodeMutation) Fields() []string {
-	fields := make([]string, 0, 11)
+	fields := make([]string, 0, 15)
 	if m.code != nil {
 		fields = append(fields, redeemcode.FieldCode)
 	}
@@ -39768,6 +40014,18 @@ func (m *RedeemCodeMutation) Fields() []string {
 	}
 	if m.status != nil {
 		fields = append(fields, redeemcode.FieldStatus)
+	}
+	if m.max_uses != nil {
+		fields = append(fields, redeemcode.FieldMaxUses)
+	}
+	if m.used_count != nil {
+		fields = append(fields, redeemcode.FieldUsedCount)
+	}
+	if m.source != nil {
+		fields = append(fields, redeemcode.FieldSource)
+	}
+	if m.created_by != nil {
+		fields = append(fields, redeemcode.FieldCreatedByUserID)
 	}
 	if m.user != nil {
 		fields = append(fields, redeemcode.FieldUsedBy)
@@ -39806,6 +40064,14 @@ func (m *RedeemCodeMutation) Field(name string) (ent.Value, bool) {
 		return m.Value()
 	case redeemcode.FieldStatus:
 		return m.Status()
+	case redeemcode.FieldMaxUses:
+		return m.MaxUses()
+	case redeemcode.FieldUsedCount:
+		return m.UsedCount()
+	case redeemcode.FieldSource:
+		return m.Source()
+	case redeemcode.FieldCreatedByUserID:
+		return m.CreatedByUserID()
 	case redeemcode.FieldUsedBy:
 		return m.UsedBy()
 	case redeemcode.FieldUsedAt:
@@ -39837,6 +40103,14 @@ func (m *RedeemCodeMutation) OldField(ctx context.Context, name string) (ent.Val
 		return m.OldValue(ctx)
 	case redeemcode.FieldStatus:
 		return m.OldStatus(ctx)
+	case redeemcode.FieldMaxUses:
+		return m.OldMaxUses(ctx)
+	case redeemcode.FieldUsedCount:
+		return m.OldUsedCount(ctx)
+	case redeemcode.FieldSource:
+		return m.OldSource(ctx)
+	case redeemcode.FieldCreatedByUserID:
+		return m.OldCreatedByUserID(ctx)
 	case redeemcode.FieldUsedBy:
 		return m.OldUsedBy(ctx)
 	case redeemcode.FieldUsedAt:
@@ -39887,6 +40161,34 @@ func (m *RedeemCodeMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetStatus(v)
+		return nil
+	case redeemcode.FieldMaxUses:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetMaxUses(v)
+		return nil
+	case redeemcode.FieldUsedCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUsedCount(v)
+		return nil
+	case redeemcode.FieldSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	case redeemcode.FieldCreatedByUserID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedByUserID(v)
 		return nil
 	case redeemcode.FieldUsedBy:
 		v, ok := value.(int64)
@@ -39948,6 +40250,12 @@ func (m *RedeemCodeMutation) AddedFields() []string {
 	if m.addvalue != nil {
 		fields = append(fields, redeemcode.FieldValue)
 	}
+	if m.addmax_uses != nil {
+		fields = append(fields, redeemcode.FieldMaxUses)
+	}
+	if m.addused_count != nil {
+		fields = append(fields, redeemcode.FieldUsedCount)
+	}
 	if m.addvalidity_days != nil {
 		fields = append(fields, redeemcode.FieldValidityDays)
 	}
@@ -39961,6 +40269,10 @@ func (m *RedeemCodeMutation) AddedField(name string) (ent.Value, bool) {
 	switch name {
 	case redeemcode.FieldValue:
 		return m.AddedValue()
+	case redeemcode.FieldMaxUses:
+		return m.AddedMaxUses()
+	case redeemcode.FieldUsedCount:
+		return m.AddedUsedCount()
 	case redeemcode.FieldValidityDays:
 		return m.AddedValidityDays()
 	}
@@ -39979,6 +40291,20 @@ func (m *RedeemCodeMutation) AddField(name string, value ent.Value) error {
 		}
 		m.AddValue(v)
 		return nil
+	case redeemcode.FieldMaxUses:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddMaxUses(v)
+		return nil
+	case redeemcode.FieldUsedCount:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddUsedCount(v)
+		return nil
 	case redeemcode.FieldValidityDays:
 		v, ok := value.(int)
 		if !ok {
@@ -39994,6 +40320,9 @@ func (m *RedeemCodeMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *RedeemCodeMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(redeemcode.FieldCreatedByUserID) {
+		fields = append(fields, redeemcode.FieldCreatedByUserID)
+	}
 	if m.FieldCleared(redeemcode.FieldUsedBy) {
 		fields = append(fields, redeemcode.FieldUsedBy)
 	}
@@ -40023,6 +40352,9 @@ func (m *RedeemCodeMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *RedeemCodeMutation) ClearField(name string) error {
 	switch name {
+	case redeemcode.FieldCreatedByUserID:
+		m.ClearCreatedByUserID()
+		return nil
 	case redeemcode.FieldUsedBy:
 		m.ClearUsedBy()
 		return nil
@@ -40058,6 +40390,18 @@ func (m *RedeemCodeMutation) ResetField(name string) error {
 	case redeemcode.FieldStatus:
 		m.ResetStatus()
 		return nil
+	case redeemcode.FieldMaxUses:
+		m.ResetMaxUses()
+		return nil
+	case redeemcode.FieldUsedCount:
+		m.ResetUsedCount()
+		return nil
+	case redeemcode.FieldSource:
+		m.ResetSource()
+		return nil
+	case redeemcode.FieldCreatedByUserID:
+		m.ResetCreatedByUserID()
+		return nil
 	case redeemcode.FieldUsedBy:
 		m.ResetUsedBy()
 		return nil
@@ -40085,9 +40429,12 @@ func (m *RedeemCodeMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *RedeemCodeMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.user != nil {
 		edges = append(edges, redeemcode.EdgeUser)
+	}
+	if m.created_by != nil {
+		edges = append(edges, redeemcode.EdgeCreatedBy)
 	}
 	if m.group != nil {
 		edges = append(edges, redeemcode.EdgeGroup)
@@ -40103,6 +40450,10 @@ func (m *RedeemCodeMutation) AddedIDs(name string) []ent.Value {
 		if id := m.user; id != nil {
 			return []ent.Value{*id}
 		}
+	case redeemcode.EdgeCreatedBy:
+		if id := m.created_by; id != nil {
+			return []ent.Value{*id}
+		}
 	case redeemcode.EdgeGroup:
 		if id := m.group; id != nil {
 			return []ent.Value{*id}
@@ -40113,7 +40464,7 @@ func (m *RedeemCodeMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *RedeemCodeMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	return edges
 }
 
@@ -40125,9 +40476,12 @@ func (m *RedeemCodeMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *RedeemCodeMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 3)
 	if m.cleareduser {
 		edges = append(edges, redeemcode.EdgeUser)
+	}
+	if m.clearedcreated_by {
+		edges = append(edges, redeemcode.EdgeCreatedBy)
 	}
 	if m.clearedgroup {
 		edges = append(edges, redeemcode.EdgeGroup)
@@ -40141,6 +40495,8 @@ func (m *RedeemCodeMutation) EdgeCleared(name string) bool {
 	switch name {
 	case redeemcode.EdgeUser:
 		return m.cleareduser
+	case redeemcode.EdgeCreatedBy:
+		return m.clearedcreated_by
 	case redeemcode.EdgeGroup:
 		return m.clearedgroup
 	}
@@ -40153,6 +40509,9 @@ func (m *RedeemCodeMutation) ClearEdge(name string) error {
 	switch name {
 	case redeemcode.EdgeUser:
 		m.ClearUser()
+		return nil
+	case redeemcode.EdgeCreatedBy:
+		m.ClearCreatedBy()
 		return nil
 	case redeemcode.EdgeGroup:
 		m.ClearGroup()
@@ -40168,11 +40527,1384 @@ func (m *RedeemCodeMutation) ResetEdge(name string) error {
 	case redeemcode.EdgeUser:
 		m.ResetUser()
 		return nil
+	case redeemcode.EdgeCreatedBy:
+		m.ResetCreatedBy()
+		return nil
 	case redeemcode.EdgeGroup:
 		m.ResetGroup()
 		return nil
 	}
 	return fmt.Errorf("unknown RedeemCode edge %s", name)
+}
+
+// RedeemCodeRedemptionMutation represents an operation that mutates the RedeemCodeRedemption nodes in the graph.
+type RedeemCodeRedemptionMutation struct {
+	config
+	op                Op
+	typ               string
+	id                *int64
+	redeem_code_id    *int64
+	addredeem_code_id *int64
+	code              *string
+	notes             *string
+	code_created_at   *time.Time
+	expires_at        *time.Time
+	group_name        *string
+	user_email        *string
+	redeemed_at       *time.Time
+	released_at       *time.Time
+	_type             *string
+	value             *float64
+	addvalue          *float64
+	group_id          *int64
+	addgroup_id       *int64
+	validity_days     *int
+	addvalidity_days  *int
+	source            *string
+	clearedFields     map[string]struct{}
+	user              *int64
+	cleareduser       bool
+	done              bool
+	oldValue          func(context.Context) (*RedeemCodeRedemption, error)
+	predicates        []predicate.RedeemCodeRedemption
+}
+
+var _ ent.Mutation = (*RedeemCodeRedemptionMutation)(nil)
+
+// redeemcoderedemptionOption allows management of the mutation configuration using functional options.
+type redeemcoderedemptionOption func(*RedeemCodeRedemptionMutation)
+
+// newRedeemCodeRedemptionMutation creates new mutation for the RedeemCodeRedemption entity.
+func newRedeemCodeRedemptionMutation(c config, op Op, opts ...redeemcoderedemptionOption) *RedeemCodeRedemptionMutation {
+	m := &RedeemCodeRedemptionMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeRedeemCodeRedemption,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withRedeemCodeRedemptionID sets the ID field of the mutation.
+func withRedeemCodeRedemptionID(id int64) redeemcoderedemptionOption {
+	return func(m *RedeemCodeRedemptionMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *RedeemCodeRedemption
+		)
+		m.oldValue = func(ctx context.Context) (*RedeemCodeRedemption, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().RedeemCodeRedemption.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withRedeemCodeRedemption sets the old RedeemCodeRedemption of the mutation.
+func withRedeemCodeRedemption(node *RedeemCodeRedemption) redeemcoderedemptionOption {
+	return func(m *RedeemCodeRedemptionMutation) {
+		m.oldValue = func(context.Context) (*RedeemCodeRedemption, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m RedeemCodeRedemptionMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m RedeemCodeRedemptionMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *RedeemCodeRedemptionMutation) ID() (id int64, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *RedeemCodeRedemptionMutation) IDs(ctx context.Context) ([]int64, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []int64{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().RedeemCodeRedemption.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetRedeemCodeID sets the "redeem_code_id" field.
+func (m *RedeemCodeRedemptionMutation) SetRedeemCodeID(i int64) {
+	m.redeem_code_id = &i
+	m.addredeem_code_id = nil
+}
+
+// RedeemCodeID returns the value of the "redeem_code_id" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) RedeemCodeID() (r int64, exists bool) {
+	v := m.redeem_code_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRedeemCodeID returns the old "redeem_code_id" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldRedeemCodeID(ctx context.Context) (v int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRedeemCodeID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRedeemCodeID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRedeemCodeID: %w", err)
+	}
+	return oldValue.RedeemCodeID, nil
+}
+
+// AddRedeemCodeID adds i to the "redeem_code_id" field.
+func (m *RedeemCodeRedemptionMutation) AddRedeemCodeID(i int64) {
+	if m.addredeem_code_id != nil {
+		*m.addredeem_code_id += i
+	} else {
+		m.addredeem_code_id = &i
+	}
+}
+
+// AddedRedeemCodeID returns the value that was added to the "redeem_code_id" field in this mutation.
+func (m *RedeemCodeRedemptionMutation) AddedRedeemCodeID() (r int64, exists bool) {
+	v := m.addredeem_code_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetRedeemCodeID resets all changes to the "redeem_code_id" field.
+func (m *RedeemCodeRedemptionMutation) ResetRedeemCodeID() {
+	m.redeem_code_id = nil
+	m.addredeem_code_id = nil
+}
+
+// SetCode sets the "code" field.
+func (m *RedeemCodeRedemptionMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *RedeemCodeRedemptionMutation) ResetCode() {
+	m.code = nil
+}
+
+// SetNotes sets the "notes" field.
+func (m *RedeemCodeRedemptionMutation) SetNotes(s string) {
+	m.notes = &s
+}
+
+// Notes returns the value of the "notes" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) Notes() (r string, exists bool) {
+	v := m.notes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldNotes returns the old "notes" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldNotes(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldNotes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldNotes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldNotes: %w", err)
+	}
+	return oldValue.Notes, nil
+}
+
+// ResetNotes resets all changes to the "notes" field.
+func (m *RedeemCodeRedemptionMutation) ResetNotes() {
+	m.notes = nil
+}
+
+// SetCodeCreatedAt sets the "code_created_at" field.
+func (m *RedeemCodeRedemptionMutation) SetCodeCreatedAt(t time.Time) {
+	m.code_created_at = &t
+}
+
+// CodeCreatedAt returns the value of the "code_created_at" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) CodeCreatedAt() (r time.Time, exists bool) {
+	v := m.code_created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCodeCreatedAt returns the old "code_created_at" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldCodeCreatedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCodeCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCodeCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCodeCreatedAt: %w", err)
+	}
+	return oldValue.CodeCreatedAt, nil
+}
+
+// ClearCodeCreatedAt clears the value of the "code_created_at" field.
+func (m *RedeemCodeRedemptionMutation) ClearCodeCreatedAt() {
+	m.code_created_at = nil
+	m.clearedFields[redeemcoderedemption.FieldCodeCreatedAt] = struct{}{}
+}
+
+// CodeCreatedAtCleared returns if the "code_created_at" field was cleared in this mutation.
+func (m *RedeemCodeRedemptionMutation) CodeCreatedAtCleared() bool {
+	_, ok := m.clearedFields[redeemcoderedemption.FieldCodeCreatedAt]
+	return ok
+}
+
+// ResetCodeCreatedAt resets all changes to the "code_created_at" field.
+func (m *RedeemCodeRedemptionMutation) ResetCodeCreatedAt() {
+	m.code_created_at = nil
+	delete(m.clearedFields, redeemcoderedemption.FieldCodeCreatedAt)
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (m *RedeemCodeRedemptionMutation) SetExpiresAt(t time.Time) {
+	m.expires_at = &t
+}
+
+// ExpiresAt returns the value of the "expires_at" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) ExpiresAt() (r time.Time, exists bool) {
+	v := m.expires_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExpiresAt returns the old "expires_at" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldExpiresAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExpiresAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExpiresAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExpiresAt: %w", err)
+	}
+	return oldValue.ExpiresAt, nil
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (m *RedeemCodeRedemptionMutation) ClearExpiresAt() {
+	m.expires_at = nil
+	m.clearedFields[redeemcoderedemption.FieldExpiresAt] = struct{}{}
+}
+
+// ExpiresAtCleared returns if the "expires_at" field was cleared in this mutation.
+func (m *RedeemCodeRedemptionMutation) ExpiresAtCleared() bool {
+	_, ok := m.clearedFields[redeemcoderedemption.FieldExpiresAt]
+	return ok
+}
+
+// ResetExpiresAt resets all changes to the "expires_at" field.
+func (m *RedeemCodeRedemptionMutation) ResetExpiresAt() {
+	m.expires_at = nil
+	delete(m.clearedFields, redeemcoderedemption.FieldExpiresAt)
+}
+
+// SetGroupName sets the "group_name" field.
+func (m *RedeemCodeRedemptionMutation) SetGroupName(s string) {
+	m.group_name = &s
+}
+
+// GroupName returns the value of the "group_name" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) GroupName() (r string, exists bool) {
+	v := m.group_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGroupName returns the old "group_name" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldGroupName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGroupName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGroupName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGroupName: %w", err)
+	}
+	return oldValue.GroupName, nil
+}
+
+// ResetGroupName resets all changes to the "group_name" field.
+func (m *RedeemCodeRedemptionMutation) ResetGroupName() {
+	m.group_name = nil
+}
+
+// SetUserID sets the "user_id" field.
+func (m *RedeemCodeRedemptionMutation) SetUserID(i int64) {
+	m.user = &i
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) UserID() (r int64, exists bool) {
+	v := m.user
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldUserID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (m *RedeemCodeRedemptionMutation) ClearUserID() {
+	m.user = nil
+	m.clearedFields[redeemcoderedemption.FieldUserID] = struct{}{}
+}
+
+// UserIDCleared returns if the "user_id" field was cleared in this mutation.
+func (m *RedeemCodeRedemptionMutation) UserIDCleared() bool {
+	_, ok := m.clearedFields[redeemcoderedemption.FieldUserID]
+	return ok
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *RedeemCodeRedemptionMutation) ResetUserID() {
+	m.user = nil
+	delete(m.clearedFields, redeemcoderedemption.FieldUserID)
+}
+
+// SetUserEmail sets the "user_email" field.
+func (m *RedeemCodeRedemptionMutation) SetUserEmail(s string) {
+	m.user_email = &s
+}
+
+// UserEmail returns the value of the "user_email" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) UserEmail() (r string, exists bool) {
+	v := m.user_email
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserEmail returns the old "user_email" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldUserEmail(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserEmail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserEmail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserEmail: %w", err)
+	}
+	return oldValue.UserEmail, nil
+}
+
+// ResetUserEmail resets all changes to the "user_email" field.
+func (m *RedeemCodeRedemptionMutation) ResetUserEmail() {
+	m.user_email = nil
+}
+
+// SetRedeemedAt sets the "redeemed_at" field.
+func (m *RedeemCodeRedemptionMutation) SetRedeemedAt(t time.Time) {
+	m.redeemed_at = &t
+}
+
+// RedeemedAt returns the value of the "redeemed_at" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) RedeemedAt() (r time.Time, exists bool) {
+	v := m.redeemed_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRedeemedAt returns the old "redeemed_at" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldRedeemedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRedeemedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRedeemedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRedeemedAt: %w", err)
+	}
+	return oldValue.RedeemedAt, nil
+}
+
+// ResetRedeemedAt resets all changes to the "redeemed_at" field.
+func (m *RedeemCodeRedemptionMutation) ResetRedeemedAt() {
+	m.redeemed_at = nil
+}
+
+// SetReleasedAt sets the "released_at" field.
+func (m *RedeemCodeRedemptionMutation) SetReleasedAt(t time.Time) {
+	m.released_at = &t
+}
+
+// ReleasedAt returns the value of the "released_at" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) ReleasedAt() (r time.Time, exists bool) {
+	v := m.released_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReleasedAt returns the old "released_at" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldReleasedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReleasedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReleasedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReleasedAt: %w", err)
+	}
+	return oldValue.ReleasedAt, nil
+}
+
+// ClearReleasedAt clears the value of the "released_at" field.
+func (m *RedeemCodeRedemptionMutation) ClearReleasedAt() {
+	m.released_at = nil
+	m.clearedFields[redeemcoderedemption.FieldReleasedAt] = struct{}{}
+}
+
+// ReleasedAtCleared returns if the "released_at" field was cleared in this mutation.
+func (m *RedeemCodeRedemptionMutation) ReleasedAtCleared() bool {
+	_, ok := m.clearedFields[redeemcoderedemption.FieldReleasedAt]
+	return ok
+}
+
+// ResetReleasedAt resets all changes to the "released_at" field.
+func (m *RedeemCodeRedemptionMutation) ResetReleasedAt() {
+	m.released_at = nil
+	delete(m.clearedFields, redeemcoderedemption.FieldReleasedAt)
+}
+
+// SetType sets the "type" field.
+func (m *RedeemCodeRedemptionMutation) SetType(s string) {
+	m._type = &s
+}
+
+// GetType returns the value of the "type" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) GetType() (r string, exists bool) {
+	v := m._type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldType returns the old "type" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldType: %w", err)
+	}
+	return oldValue.Type, nil
+}
+
+// ResetType resets all changes to the "type" field.
+func (m *RedeemCodeRedemptionMutation) ResetType() {
+	m._type = nil
+}
+
+// SetValue sets the "value" field.
+func (m *RedeemCodeRedemptionMutation) SetValue(f float64) {
+	m.value = &f
+	m.addvalue = nil
+}
+
+// Value returns the value of the "value" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) Value() (r float64, exists bool) {
+	v := m.value
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldValue returns the old "value" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldValue(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldValue is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldValue requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldValue: %w", err)
+	}
+	return oldValue.Value, nil
+}
+
+// AddValue adds f to the "value" field.
+func (m *RedeemCodeRedemptionMutation) AddValue(f float64) {
+	if m.addvalue != nil {
+		*m.addvalue += f
+	} else {
+		m.addvalue = &f
+	}
+}
+
+// AddedValue returns the value that was added to the "value" field in this mutation.
+func (m *RedeemCodeRedemptionMutation) AddedValue() (r float64, exists bool) {
+	v := m.addvalue
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetValue resets all changes to the "value" field.
+func (m *RedeemCodeRedemptionMutation) ResetValue() {
+	m.value = nil
+	m.addvalue = nil
+}
+
+// SetGroupID sets the "group_id" field.
+func (m *RedeemCodeRedemptionMutation) SetGroupID(i int64) {
+	m.group_id = &i
+	m.addgroup_id = nil
+}
+
+// GroupID returns the value of the "group_id" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) GroupID() (r int64, exists bool) {
+	v := m.group_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGroupID returns the old "group_id" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldGroupID(ctx context.Context) (v *int64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGroupID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGroupID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGroupID: %w", err)
+	}
+	return oldValue.GroupID, nil
+}
+
+// AddGroupID adds i to the "group_id" field.
+func (m *RedeemCodeRedemptionMutation) AddGroupID(i int64) {
+	if m.addgroup_id != nil {
+		*m.addgroup_id += i
+	} else {
+		m.addgroup_id = &i
+	}
+}
+
+// AddedGroupID returns the value that was added to the "group_id" field in this mutation.
+func (m *RedeemCodeRedemptionMutation) AddedGroupID() (r int64, exists bool) {
+	v := m.addgroup_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ClearGroupID clears the value of the "group_id" field.
+func (m *RedeemCodeRedemptionMutation) ClearGroupID() {
+	m.group_id = nil
+	m.addgroup_id = nil
+	m.clearedFields[redeemcoderedemption.FieldGroupID] = struct{}{}
+}
+
+// GroupIDCleared returns if the "group_id" field was cleared in this mutation.
+func (m *RedeemCodeRedemptionMutation) GroupIDCleared() bool {
+	_, ok := m.clearedFields[redeemcoderedemption.FieldGroupID]
+	return ok
+}
+
+// ResetGroupID resets all changes to the "group_id" field.
+func (m *RedeemCodeRedemptionMutation) ResetGroupID() {
+	m.group_id = nil
+	m.addgroup_id = nil
+	delete(m.clearedFields, redeemcoderedemption.FieldGroupID)
+}
+
+// SetValidityDays sets the "validity_days" field.
+func (m *RedeemCodeRedemptionMutation) SetValidityDays(i int) {
+	m.validity_days = &i
+	m.addvalidity_days = nil
+}
+
+// ValidityDays returns the value of the "validity_days" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) ValidityDays() (r int, exists bool) {
+	v := m.validity_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldValidityDays returns the old "validity_days" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldValidityDays(ctx context.Context) (v int, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldValidityDays is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldValidityDays requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldValidityDays: %w", err)
+	}
+	return oldValue.ValidityDays, nil
+}
+
+// AddValidityDays adds i to the "validity_days" field.
+func (m *RedeemCodeRedemptionMutation) AddValidityDays(i int) {
+	if m.addvalidity_days != nil {
+		*m.addvalidity_days += i
+	} else {
+		m.addvalidity_days = &i
+	}
+}
+
+// AddedValidityDays returns the value that was added to the "validity_days" field in this mutation.
+func (m *RedeemCodeRedemptionMutation) AddedValidityDays() (r int, exists bool) {
+	v := m.addvalidity_days
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetValidityDays resets all changes to the "validity_days" field.
+func (m *RedeemCodeRedemptionMutation) ResetValidityDays() {
+	m.validity_days = nil
+	m.addvalidity_days = nil
+}
+
+// SetSource sets the "source" field.
+func (m *RedeemCodeRedemptionMutation) SetSource(s string) {
+	m.source = &s
+}
+
+// Source returns the value of the "source" field in the mutation.
+func (m *RedeemCodeRedemptionMutation) Source() (r string, exists bool) {
+	v := m.source
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSource returns the old "source" field's value of the RedeemCodeRedemption entity.
+// If the RedeemCodeRedemption object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *RedeemCodeRedemptionMutation) OldSource(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSource is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSource requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSource: %w", err)
+	}
+	return oldValue.Source, nil
+}
+
+// ResetSource resets all changes to the "source" field.
+func (m *RedeemCodeRedemptionMutation) ResetSource() {
+	m.source = nil
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *RedeemCodeRedemptionMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[redeemcoderedemption.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *RedeemCodeRedemptionMutation) UserCleared() bool {
+	return m.UserIDCleared() || m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *RedeemCodeRedemptionMutation) UserIDs() (ids []int64) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *RedeemCodeRedemptionMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// Where appends a list predicates to the RedeemCodeRedemptionMutation builder.
+func (m *RedeemCodeRedemptionMutation) Where(ps ...predicate.RedeemCodeRedemption) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the RedeemCodeRedemptionMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *RedeemCodeRedemptionMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.RedeemCodeRedemption, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *RedeemCodeRedemptionMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *RedeemCodeRedemptionMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (RedeemCodeRedemption).
+func (m *RedeemCodeRedemptionMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *RedeemCodeRedemptionMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.redeem_code_id != nil {
+		fields = append(fields, redeemcoderedemption.FieldRedeemCodeID)
+	}
+	if m.code != nil {
+		fields = append(fields, redeemcoderedemption.FieldCode)
+	}
+	if m.notes != nil {
+		fields = append(fields, redeemcoderedemption.FieldNotes)
+	}
+	if m.code_created_at != nil {
+		fields = append(fields, redeemcoderedemption.FieldCodeCreatedAt)
+	}
+	if m.expires_at != nil {
+		fields = append(fields, redeemcoderedemption.FieldExpiresAt)
+	}
+	if m.group_name != nil {
+		fields = append(fields, redeemcoderedemption.FieldGroupName)
+	}
+	if m.user != nil {
+		fields = append(fields, redeemcoderedemption.FieldUserID)
+	}
+	if m.user_email != nil {
+		fields = append(fields, redeemcoderedemption.FieldUserEmail)
+	}
+	if m.redeemed_at != nil {
+		fields = append(fields, redeemcoderedemption.FieldRedeemedAt)
+	}
+	if m.released_at != nil {
+		fields = append(fields, redeemcoderedemption.FieldReleasedAt)
+	}
+	if m._type != nil {
+		fields = append(fields, redeemcoderedemption.FieldType)
+	}
+	if m.value != nil {
+		fields = append(fields, redeemcoderedemption.FieldValue)
+	}
+	if m.group_id != nil {
+		fields = append(fields, redeemcoderedemption.FieldGroupID)
+	}
+	if m.validity_days != nil {
+		fields = append(fields, redeemcoderedemption.FieldValidityDays)
+	}
+	if m.source != nil {
+		fields = append(fields, redeemcoderedemption.FieldSource)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *RedeemCodeRedemptionMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case redeemcoderedemption.FieldRedeemCodeID:
+		return m.RedeemCodeID()
+	case redeemcoderedemption.FieldCode:
+		return m.Code()
+	case redeemcoderedemption.FieldNotes:
+		return m.Notes()
+	case redeemcoderedemption.FieldCodeCreatedAt:
+		return m.CodeCreatedAt()
+	case redeemcoderedemption.FieldExpiresAt:
+		return m.ExpiresAt()
+	case redeemcoderedemption.FieldGroupName:
+		return m.GroupName()
+	case redeemcoderedemption.FieldUserID:
+		return m.UserID()
+	case redeemcoderedemption.FieldUserEmail:
+		return m.UserEmail()
+	case redeemcoderedemption.FieldRedeemedAt:
+		return m.RedeemedAt()
+	case redeemcoderedemption.FieldReleasedAt:
+		return m.ReleasedAt()
+	case redeemcoderedemption.FieldType:
+		return m.GetType()
+	case redeemcoderedemption.FieldValue:
+		return m.Value()
+	case redeemcoderedemption.FieldGroupID:
+		return m.GroupID()
+	case redeemcoderedemption.FieldValidityDays:
+		return m.ValidityDays()
+	case redeemcoderedemption.FieldSource:
+		return m.Source()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *RedeemCodeRedemptionMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case redeemcoderedemption.FieldRedeemCodeID:
+		return m.OldRedeemCodeID(ctx)
+	case redeemcoderedemption.FieldCode:
+		return m.OldCode(ctx)
+	case redeemcoderedemption.FieldNotes:
+		return m.OldNotes(ctx)
+	case redeemcoderedemption.FieldCodeCreatedAt:
+		return m.OldCodeCreatedAt(ctx)
+	case redeemcoderedemption.FieldExpiresAt:
+		return m.OldExpiresAt(ctx)
+	case redeemcoderedemption.FieldGroupName:
+		return m.OldGroupName(ctx)
+	case redeemcoderedemption.FieldUserID:
+		return m.OldUserID(ctx)
+	case redeemcoderedemption.FieldUserEmail:
+		return m.OldUserEmail(ctx)
+	case redeemcoderedemption.FieldRedeemedAt:
+		return m.OldRedeemedAt(ctx)
+	case redeemcoderedemption.FieldReleasedAt:
+		return m.OldReleasedAt(ctx)
+	case redeemcoderedemption.FieldType:
+		return m.OldType(ctx)
+	case redeemcoderedemption.FieldValue:
+		return m.OldValue(ctx)
+	case redeemcoderedemption.FieldGroupID:
+		return m.OldGroupID(ctx)
+	case redeemcoderedemption.FieldValidityDays:
+		return m.OldValidityDays(ctx)
+	case redeemcoderedemption.FieldSource:
+		return m.OldSource(ctx)
+	}
+	return nil, fmt.Errorf("unknown RedeemCodeRedemption field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RedeemCodeRedemptionMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case redeemcoderedemption.FieldRedeemCodeID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRedeemCodeID(v)
+		return nil
+	case redeemcoderedemption.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
+		return nil
+	case redeemcoderedemption.FieldNotes:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetNotes(v)
+		return nil
+	case redeemcoderedemption.FieldCodeCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCodeCreatedAt(v)
+		return nil
+	case redeemcoderedemption.FieldExpiresAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExpiresAt(v)
+		return nil
+	case redeemcoderedemption.FieldGroupName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGroupName(v)
+		return nil
+	case redeemcoderedemption.FieldUserID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case redeemcoderedemption.FieldUserEmail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserEmail(v)
+		return nil
+	case redeemcoderedemption.FieldRedeemedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRedeemedAt(v)
+		return nil
+	case redeemcoderedemption.FieldReleasedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReleasedAt(v)
+		return nil
+	case redeemcoderedemption.FieldType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetType(v)
+		return nil
+	case redeemcoderedemption.FieldValue:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetValue(v)
+		return nil
+	case redeemcoderedemption.FieldGroupID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGroupID(v)
+		return nil
+	case redeemcoderedemption.FieldValidityDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetValidityDays(v)
+		return nil
+	case redeemcoderedemption.FieldSource:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSource(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RedeemCodeRedemption field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *RedeemCodeRedemptionMutation) AddedFields() []string {
+	var fields []string
+	if m.addredeem_code_id != nil {
+		fields = append(fields, redeemcoderedemption.FieldRedeemCodeID)
+	}
+	if m.addvalue != nil {
+		fields = append(fields, redeemcoderedemption.FieldValue)
+	}
+	if m.addgroup_id != nil {
+		fields = append(fields, redeemcoderedemption.FieldGroupID)
+	}
+	if m.addvalidity_days != nil {
+		fields = append(fields, redeemcoderedemption.FieldValidityDays)
+	}
+	return fields
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *RedeemCodeRedemptionMutation) AddedField(name string) (ent.Value, bool) {
+	switch name {
+	case redeemcoderedemption.FieldRedeemCodeID:
+		return m.AddedRedeemCodeID()
+	case redeemcoderedemption.FieldValue:
+		return m.AddedValue()
+	case redeemcoderedemption.FieldGroupID:
+		return m.AddedGroupID()
+	case redeemcoderedemption.FieldValidityDays:
+		return m.AddedValidityDays()
+	}
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *RedeemCodeRedemptionMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	case redeemcoderedemption.FieldRedeemCodeID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddRedeemCodeID(v)
+		return nil
+	case redeemcoderedemption.FieldValue:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddValue(v)
+		return nil
+	case redeemcoderedemption.FieldGroupID:
+		v, ok := value.(int64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddGroupID(v)
+		return nil
+	case redeemcoderedemption.FieldValidityDays:
+		v, ok := value.(int)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddValidityDays(v)
+		return nil
+	}
+	return fmt.Errorf("unknown RedeemCodeRedemption numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *RedeemCodeRedemptionMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(redeemcoderedemption.FieldCodeCreatedAt) {
+		fields = append(fields, redeemcoderedemption.FieldCodeCreatedAt)
+	}
+	if m.FieldCleared(redeemcoderedemption.FieldExpiresAt) {
+		fields = append(fields, redeemcoderedemption.FieldExpiresAt)
+	}
+	if m.FieldCleared(redeemcoderedemption.FieldUserID) {
+		fields = append(fields, redeemcoderedemption.FieldUserID)
+	}
+	if m.FieldCleared(redeemcoderedemption.FieldReleasedAt) {
+		fields = append(fields, redeemcoderedemption.FieldReleasedAt)
+	}
+	if m.FieldCleared(redeemcoderedemption.FieldGroupID) {
+		fields = append(fields, redeemcoderedemption.FieldGroupID)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *RedeemCodeRedemptionMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *RedeemCodeRedemptionMutation) ClearField(name string) error {
+	switch name {
+	case redeemcoderedemption.FieldCodeCreatedAt:
+		m.ClearCodeCreatedAt()
+		return nil
+	case redeemcoderedemption.FieldExpiresAt:
+		m.ClearExpiresAt()
+		return nil
+	case redeemcoderedemption.FieldUserID:
+		m.ClearUserID()
+		return nil
+	case redeemcoderedemption.FieldReleasedAt:
+		m.ClearReleasedAt()
+		return nil
+	case redeemcoderedemption.FieldGroupID:
+		m.ClearGroupID()
+		return nil
+	}
+	return fmt.Errorf("unknown RedeemCodeRedemption nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *RedeemCodeRedemptionMutation) ResetField(name string) error {
+	switch name {
+	case redeemcoderedemption.FieldRedeemCodeID:
+		m.ResetRedeemCodeID()
+		return nil
+	case redeemcoderedemption.FieldCode:
+		m.ResetCode()
+		return nil
+	case redeemcoderedemption.FieldNotes:
+		m.ResetNotes()
+		return nil
+	case redeemcoderedemption.FieldCodeCreatedAt:
+		m.ResetCodeCreatedAt()
+		return nil
+	case redeemcoderedemption.FieldExpiresAt:
+		m.ResetExpiresAt()
+		return nil
+	case redeemcoderedemption.FieldGroupName:
+		m.ResetGroupName()
+		return nil
+	case redeemcoderedemption.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case redeemcoderedemption.FieldUserEmail:
+		m.ResetUserEmail()
+		return nil
+	case redeemcoderedemption.FieldRedeemedAt:
+		m.ResetRedeemedAt()
+		return nil
+	case redeemcoderedemption.FieldReleasedAt:
+		m.ResetReleasedAt()
+		return nil
+	case redeemcoderedemption.FieldType:
+		m.ResetType()
+		return nil
+	case redeemcoderedemption.FieldValue:
+		m.ResetValue()
+		return nil
+	case redeemcoderedemption.FieldGroupID:
+		m.ResetGroupID()
+		return nil
+	case redeemcoderedemption.FieldValidityDays:
+		m.ResetValidityDays()
+		return nil
+	case redeemcoderedemption.FieldSource:
+		m.ResetSource()
+		return nil
+	}
+	return fmt.Errorf("unknown RedeemCodeRedemption field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *RedeemCodeRedemptionMutation) AddedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.user != nil {
+		edges = append(edges, redeemcoderedemption.EdgeUser)
+	}
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *RedeemCodeRedemptionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case redeemcoderedemption.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *RedeemCodeRedemptionMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 1)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *RedeemCodeRedemptionMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *RedeemCodeRedemptionMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 1)
+	if m.cleareduser {
+		edges = append(edges, redeemcoderedemption.EdgeUser)
+	}
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *RedeemCodeRedemptionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case redeemcoderedemption.EdgeUser:
+		return m.cleareduser
+	}
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *RedeemCodeRedemptionMutation) ClearEdge(name string) error {
+	switch name {
+	case redeemcoderedemption.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
+	return fmt.Errorf("unknown RedeemCodeRedemption unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *RedeemCodeRedemptionMutation) ResetEdge(name string) error {
+	switch name {
+	case redeemcoderedemption.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
+	return fmt.Errorf("unknown RedeemCodeRedemption edge %s", name)
 }
 
 // SecuritySecretMutation represents an operation that mutates the SecuritySecret nodes in the graph.
@@ -49120,83 +50852,89 @@ func (m *UsageLogMutation) ResetEdge(name string) error {
 // UserMutation represents an operation that mutates the User nodes in the graph.
 type UserMutation struct {
 	config
-	op                            Op
-	typ                           string
-	id                            *int64
-	created_at                    *time.Time
-	updated_at                    *time.Time
-	deleted_at                    *time.Time
-	email                         *string
-	password_hash                 *string
-	role                          *string
-	balance                       *float64
-	addbalance                    *float64
-	frozen_balance                *float64
-	addfrozen_balance             *float64
-	concurrency                   *int
-	addconcurrency                *int
-	status                        *string
-	username                      *string
-	notes                         *string
-	totp_secret_encrypted         *string
-	totp_enabled                  *bool
-	totp_enabled_at               *time.Time
-	signup_source                 *string
-	last_login_at                 *time.Time
-	last_active_at                *time.Time
-	restrict_public_groups        *bool
-	balance_notify_enabled        *bool
-	balance_notify_threshold_type *string
-	balance_notify_threshold      *float64
-	addbalance_notify_threshold   *float64
-	balance_notify_extra_emails   *string
-	total_recharged               *float64
-	addtotal_recharged            *float64
-	rpm_limit                     *int
-	addrpm_limit                  *int
-	clearedFields                 map[string]struct{}
-	api_keys                      map[int64]struct{}
-	removedapi_keys               map[int64]struct{}
-	clearedapi_keys               bool
-	redeem_codes                  map[int64]struct{}
-	removedredeem_codes           map[int64]struct{}
-	clearedredeem_codes           bool
-	subscriptions                 map[int64]struct{}
-	removedsubscriptions          map[int64]struct{}
-	clearedsubscriptions          bool
-	assigned_subscriptions        map[int64]struct{}
-	removedassigned_subscriptions map[int64]struct{}
-	clearedassigned_subscriptions bool
-	announcement_reads            map[int64]struct{}
-	removedannouncement_reads     map[int64]struct{}
-	clearedannouncement_reads     bool
-	allowed_groups                map[int64]struct{}
-	removedallowed_groups         map[int64]struct{}
-	clearedallowed_groups         bool
-	usage_logs                    map[int64]struct{}
-	removedusage_logs             map[int64]struct{}
-	clearedusage_logs             bool
-	attribute_values              map[int64]struct{}
-	removedattribute_values       map[int64]struct{}
-	clearedattribute_values       bool
-	promo_code_usages             map[int64]struct{}
-	removedpromo_code_usages      map[int64]struct{}
-	clearedpromo_code_usages      bool
-	payment_orders                map[int64]struct{}
-	removedpayment_orders         map[int64]struct{}
-	clearedpayment_orders         bool
-	auth_identities               map[int64]struct{}
-	removedauth_identities        map[int64]struct{}
-	clearedauth_identities        bool
-	pending_auth_sessions         map[int64]struct{}
-	removedpending_auth_sessions  map[int64]struct{}
-	clearedpending_auth_sessions  bool
-	platform_quotas               map[int64]struct{}
-	removedplatform_quotas        map[int64]struct{}
-	clearedplatform_quotas        bool
-	done                          bool
-	oldValue                      func(context.Context) (*User, error)
-	predicates                    []predicate.User
+	op                             Op
+	typ                            string
+	id                             *int64
+	created_at                     *time.Time
+	updated_at                     *time.Time
+	deleted_at                     *time.Time
+	email                          *string
+	password_hash                  *string
+	role                           *string
+	balance                        *float64
+	addbalance                     *float64
+	frozen_balance                 *float64
+	addfrozen_balance              *float64
+	concurrency                    *int
+	addconcurrency                 *int
+	status                         *string
+	username                       *string
+	notes                          *string
+	totp_secret_encrypted          *string
+	totp_enabled                   *bool
+	totp_enabled_at                *time.Time
+	signup_source                  *string
+	last_login_at                  *time.Time
+	last_active_at                 *time.Time
+	restrict_public_groups         *bool
+	balance_notify_enabled         *bool
+	balance_notify_threshold_type  *string
+	balance_notify_threshold       *float64
+	addbalance_notify_threshold    *float64
+	balance_notify_extra_emails    *string
+	total_recharged                *float64
+	addtotal_recharged             *float64
+	rpm_limit                      *int
+	addrpm_limit                   *int
+	clearedFields                  map[string]struct{}
+	api_keys                       map[int64]struct{}
+	removedapi_keys                map[int64]struct{}
+	clearedapi_keys                bool
+	redeem_codes                   map[int64]struct{}
+	removedredeem_codes            map[int64]struct{}
+	clearedredeem_codes            bool
+	created_redeem_codes           map[int64]struct{}
+	removedcreated_redeem_codes    map[int64]struct{}
+	clearedcreated_redeem_codes    bool
+	redeem_code_redemptions        map[int64]struct{}
+	removedredeem_code_redemptions map[int64]struct{}
+	clearedredeem_code_redemptions bool
+	subscriptions                  map[int64]struct{}
+	removedsubscriptions           map[int64]struct{}
+	clearedsubscriptions           bool
+	assigned_subscriptions         map[int64]struct{}
+	removedassigned_subscriptions  map[int64]struct{}
+	clearedassigned_subscriptions  bool
+	announcement_reads             map[int64]struct{}
+	removedannouncement_reads      map[int64]struct{}
+	clearedannouncement_reads      bool
+	allowed_groups                 map[int64]struct{}
+	removedallowed_groups          map[int64]struct{}
+	clearedallowed_groups          bool
+	usage_logs                     map[int64]struct{}
+	removedusage_logs              map[int64]struct{}
+	clearedusage_logs              bool
+	attribute_values               map[int64]struct{}
+	removedattribute_values        map[int64]struct{}
+	clearedattribute_values        bool
+	promo_code_usages              map[int64]struct{}
+	removedpromo_code_usages       map[int64]struct{}
+	clearedpromo_code_usages       bool
+	payment_orders                 map[int64]struct{}
+	removedpayment_orders          map[int64]struct{}
+	clearedpayment_orders          bool
+	auth_identities                map[int64]struct{}
+	removedauth_identities         map[int64]struct{}
+	clearedauth_identities         bool
+	pending_auth_sessions          map[int64]struct{}
+	removedpending_auth_sessions   map[int64]struct{}
+	clearedpending_auth_sessions   bool
+	platform_quotas                map[int64]struct{}
+	removedplatform_quotas         map[int64]struct{}
+	clearedplatform_quotas         bool
+	done                           bool
+	oldValue                       func(context.Context) (*User, error)
+	predicates                     []predicate.User
 }
 
 var _ ent.Mutation = (*UserMutation)(nil)
@@ -50504,6 +52242,114 @@ func (m *UserMutation) ResetRedeemCodes() {
 	m.removedredeem_codes = nil
 }
 
+// AddCreatedRedeemCodeIDs adds the "created_redeem_codes" edge to the RedeemCode entity by ids.
+func (m *UserMutation) AddCreatedRedeemCodeIDs(ids ...int64) {
+	if m.created_redeem_codes == nil {
+		m.created_redeem_codes = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.created_redeem_codes[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCreatedRedeemCodes clears the "created_redeem_codes" edge to the RedeemCode entity.
+func (m *UserMutation) ClearCreatedRedeemCodes() {
+	m.clearedcreated_redeem_codes = true
+}
+
+// CreatedRedeemCodesCleared reports if the "created_redeem_codes" edge to the RedeemCode entity was cleared.
+func (m *UserMutation) CreatedRedeemCodesCleared() bool {
+	return m.clearedcreated_redeem_codes
+}
+
+// RemoveCreatedRedeemCodeIDs removes the "created_redeem_codes" edge to the RedeemCode entity by IDs.
+func (m *UserMutation) RemoveCreatedRedeemCodeIDs(ids ...int64) {
+	if m.removedcreated_redeem_codes == nil {
+		m.removedcreated_redeem_codes = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.created_redeem_codes, ids[i])
+		m.removedcreated_redeem_codes[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCreatedRedeemCodes returns the removed IDs of the "created_redeem_codes" edge to the RedeemCode entity.
+func (m *UserMutation) RemovedCreatedRedeemCodesIDs() (ids []int64) {
+	for id := range m.removedcreated_redeem_codes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CreatedRedeemCodesIDs returns the "created_redeem_codes" edge IDs in the mutation.
+func (m *UserMutation) CreatedRedeemCodesIDs() (ids []int64) {
+	for id := range m.created_redeem_codes {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCreatedRedeemCodes resets all changes to the "created_redeem_codes" edge.
+func (m *UserMutation) ResetCreatedRedeemCodes() {
+	m.created_redeem_codes = nil
+	m.clearedcreated_redeem_codes = false
+	m.removedcreated_redeem_codes = nil
+}
+
+// AddRedeemCodeRedemptionIDs adds the "redeem_code_redemptions" edge to the RedeemCodeRedemption entity by ids.
+func (m *UserMutation) AddRedeemCodeRedemptionIDs(ids ...int64) {
+	if m.redeem_code_redemptions == nil {
+		m.redeem_code_redemptions = make(map[int64]struct{})
+	}
+	for i := range ids {
+		m.redeem_code_redemptions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearRedeemCodeRedemptions clears the "redeem_code_redemptions" edge to the RedeemCodeRedemption entity.
+func (m *UserMutation) ClearRedeemCodeRedemptions() {
+	m.clearedredeem_code_redemptions = true
+}
+
+// RedeemCodeRedemptionsCleared reports if the "redeem_code_redemptions" edge to the RedeemCodeRedemption entity was cleared.
+func (m *UserMutation) RedeemCodeRedemptionsCleared() bool {
+	return m.clearedredeem_code_redemptions
+}
+
+// RemoveRedeemCodeRedemptionIDs removes the "redeem_code_redemptions" edge to the RedeemCodeRedemption entity by IDs.
+func (m *UserMutation) RemoveRedeemCodeRedemptionIDs(ids ...int64) {
+	if m.removedredeem_code_redemptions == nil {
+		m.removedredeem_code_redemptions = make(map[int64]struct{})
+	}
+	for i := range ids {
+		delete(m.redeem_code_redemptions, ids[i])
+		m.removedredeem_code_redemptions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedRedeemCodeRedemptions returns the removed IDs of the "redeem_code_redemptions" edge to the RedeemCodeRedemption entity.
+func (m *UserMutation) RemovedRedeemCodeRedemptionsIDs() (ids []int64) {
+	for id := range m.removedredeem_code_redemptions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// RedeemCodeRedemptionsIDs returns the "redeem_code_redemptions" edge IDs in the mutation.
+func (m *UserMutation) RedeemCodeRedemptionsIDs() (ids []int64) {
+	for id := range m.redeem_code_redemptions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetRedeemCodeRedemptions resets all changes to the "redeem_code_redemptions" edge.
+func (m *UserMutation) ResetRedeemCodeRedemptions() {
+	m.redeem_code_redemptions = nil
+	m.clearedredeem_code_redemptions = false
+	m.removedredeem_code_redemptions = nil
+}
+
 // AddSubscriptionIDs adds the "subscriptions" edge to the UserSubscription entity by ids.
 func (m *UserMutation) AddSubscriptionIDs(ids ...int64) {
 	if m.subscriptions == nil {
@@ -51753,12 +53599,18 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 13)
+	edges := make([]string, 0, 15)
 	if m.api_keys != nil {
 		edges = append(edges, user.EdgeAPIKeys)
 	}
 	if m.redeem_codes != nil {
 		edges = append(edges, user.EdgeRedeemCodes)
+	}
+	if m.created_redeem_codes != nil {
+		edges = append(edges, user.EdgeCreatedRedeemCodes)
+	}
+	if m.redeem_code_redemptions != nil {
+		edges = append(edges, user.EdgeRedeemCodeRedemptions)
 	}
 	if m.subscriptions != nil {
 		edges = append(edges, user.EdgeSubscriptions)
@@ -51809,6 +53661,18 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 	case user.EdgeRedeemCodes:
 		ids := make([]ent.Value, 0, len(m.redeem_codes))
 		for id := range m.redeem_codes {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeCreatedRedeemCodes:
+		ids := make([]ent.Value, 0, len(m.created_redeem_codes))
+		for id := range m.created_redeem_codes {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeRedeemCodeRedemptions:
+		ids := make([]ent.Value, 0, len(m.redeem_code_redemptions))
+		for id := range m.redeem_code_redemptions {
 			ids = append(ids, id)
 		}
 		return ids
@@ -51884,12 +53748,18 @@ func (m *UserMutation) AddedIDs(name string) []ent.Value {
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 13)
+	edges := make([]string, 0, 15)
 	if m.removedapi_keys != nil {
 		edges = append(edges, user.EdgeAPIKeys)
 	}
 	if m.removedredeem_codes != nil {
 		edges = append(edges, user.EdgeRedeemCodes)
+	}
+	if m.removedcreated_redeem_codes != nil {
+		edges = append(edges, user.EdgeCreatedRedeemCodes)
+	}
+	if m.removedredeem_code_redemptions != nil {
+		edges = append(edges, user.EdgeRedeemCodeRedemptions)
 	}
 	if m.removedsubscriptions != nil {
 		edges = append(edges, user.EdgeSubscriptions)
@@ -51940,6 +53810,18 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 	case user.EdgeRedeemCodes:
 		ids := make([]ent.Value, 0, len(m.removedredeem_codes))
 		for id := range m.removedredeem_codes {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeCreatedRedeemCodes:
+		ids := make([]ent.Value, 0, len(m.removedcreated_redeem_codes))
+		for id := range m.removedcreated_redeem_codes {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeRedeemCodeRedemptions:
+		ids := make([]ent.Value, 0, len(m.removedredeem_code_redemptions))
+		for id := range m.removedredeem_code_redemptions {
 			ids = append(ids, id)
 		}
 		return ids
@@ -52015,12 +53897,18 @@ func (m *UserMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 13)
+	edges := make([]string, 0, 15)
 	if m.clearedapi_keys {
 		edges = append(edges, user.EdgeAPIKeys)
 	}
 	if m.clearedredeem_codes {
 		edges = append(edges, user.EdgeRedeemCodes)
+	}
+	if m.clearedcreated_redeem_codes {
+		edges = append(edges, user.EdgeCreatedRedeemCodes)
+	}
+	if m.clearedredeem_code_redemptions {
+		edges = append(edges, user.EdgeRedeemCodeRedemptions)
 	}
 	if m.clearedsubscriptions {
 		edges = append(edges, user.EdgeSubscriptions)
@@ -52066,6 +53954,10 @@ func (m *UserMutation) EdgeCleared(name string) bool {
 		return m.clearedapi_keys
 	case user.EdgeRedeemCodes:
 		return m.clearedredeem_codes
+	case user.EdgeCreatedRedeemCodes:
+		return m.clearedcreated_redeem_codes
+	case user.EdgeRedeemCodeRedemptions:
+		return m.clearedredeem_code_redemptions
 	case user.EdgeSubscriptions:
 		return m.clearedsubscriptions
 	case user.EdgeAssignedSubscriptions:
@@ -52109,6 +54001,12 @@ func (m *UserMutation) ResetEdge(name string) error {
 		return nil
 	case user.EdgeRedeemCodes:
 		m.ResetRedeemCodes()
+		return nil
+	case user.EdgeCreatedRedeemCodes:
+		m.ResetCreatedRedeemCodes()
+		return nil
+	case user.EdgeRedeemCodeRedemptions:
+		m.ResetRedeemCodeRedemptions()
 		return nil
 	case user.EdgeSubscriptions:
 		m.ResetSubscriptions()

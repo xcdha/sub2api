@@ -32,6 +32,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/ent/promocodeusage"
 	"github.com/Wei-Shaw/sub2api/ent/proxy"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
+	"github.com/Wei-Shaw/sub2api/ent/redeemcoderedemption"
 	"github.com/Wei-Shaw/sub2api/ent/schema"
 	"github.com/Wei-Shaw/sub2api/ent/securitysecret"
 	"github.com/Wei-Shaw/sub2api/ent/setting"
@@ -1783,14 +1784,70 @@ func init() {
 	redeemcode.DefaultStatus = redeemcodeDescStatus.Default.(string)
 	// redeemcode.StatusValidator is a validator for the "status" field. It is called by the builders before save.
 	redeemcode.StatusValidator = redeemcodeDescStatus.Validators[0].(func(string) error)
+	// redeemcodeDescMaxUses is the schema descriptor for max_uses field.
+	redeemcodeDescMaxUses := redeemcodeFields[4].Descriptor()
+	// redeemcode.DefaultMaxUses holds the default value on creation for the max_uses field.
+	redeemcode.DefaultMaxUses = redeemcodeDescMaxUses.Default.(int)
+	// redeemcodeDescUsedCount is the schema descriptor for used_count field.
+	redeemcodeDescUsedCount := redeemcodeFields[5].Descriptor()
+	// redeemcode.DefaultUsedCount holds the default value on creation for the used_count field.
+	redeemcode.DefaultUsedCount = redeemcodeDescUsedCount.Default.(int)
+	// redeemcodeDescSource is the schema descriptor for source field.
+	redeemcodeDescSource := redeemcodeFields[6].Descriptor()
+	// redeemcode.DefaultSource holds the default value on creation for the source field.
+	redeemcode.DefaultSource = redeemcodeDescSource.Default.(string)
+	// redeemcode.SourceValidator is a validator for the "source" field. It is called by the builders before save.
+	redeemcode.SourceValidator = redeemcodeDescSource.Validators[0].(func(string) error)
 	// redeemcodeDescCreatedAt is the schema descriptor for created_at field.
-	redeemcodeDescCreatedAt := redeemcodeFields[7].Descriptor()
+	redeemcodeDescCreatedAt := redeemcodeFields[11].Descriptor()
 	// redeemcode.DefaultCreatedAt holds the default value on creation for the created_at field.
 	redeemcode.DefaultCreatedAt = redeemcodeDescCreatedAt.Default.(func() time.Time)
 	// redeemcodeDescValidityDays is the schema descriptor for validity_days field.
-	redeemcodeDescValidityDays := redeemcodeFields[10].Descriptor()
+	redeemcodeDescValidityDays := redeemcodeFields[14].Descriptor()
 	// redeemcode.DefaultValidityDays holds the default value on creation for the validity_days field.
 	redeemcode.DefaultValidityDays = redeemcodeDescValidityDays.Default.(int)
+	redeemcoderedemptionFields := schema.RedeemCodeRedemption{}.Fields()
+	_ = redeemcoderedemptionFields
+	// redeemcoderedemptionDescCode is the schema descriptor for code field.
+	redeemcoderedemptionDescCode := redeemcoderedemptionFields[1].Descriptor()
+	// redeemcoderedemption.DefaultCode holds the default value on creation for the code field.
+	redeemcoderedemption.DefaultCode = redeemcoderedemptionDescCode.Default.(string)
+	// redeemcoderedemption.CodeValidator is a validator for the "code" field. It is called by the builders before save.
+	redeemcoderedemption.CodeValidator = redeemcoderedemptionDescCode.Validators[0].(func(string) error)
+	// redeemcoderedemptionDescNotes is the schema descriptor for notes field.
+	redeemcoderedemptionDescNotes := redeemcoderedemptionFields[2].Descriptor()
+	// redeemcoderedemption.DefaultNotes holds the default value on creation for the notes field.
+	redeemcoderedemption.DefaultNotes = redeemcoderedemptionDescNotes.Default.(string)
+	// redeemcoderedemptionDescGroupName is the schema descriptor for group_name field.
+	redeemcoderedemptionDescGroupName := redeemcoderedemptionFields[5].Descriptor()
+	// redeemcoderedemption.DefaultGroupName holds the default value on creation for the group_name field.
+	redeemcoderedemption.DefaultGroupName = redeemcoderedemptionDescGroupName.Default.(string)
+	// redeemcoderedemption.GroupNameValidator is a validator for the "group_name" field. It is called by the builders before save.
+	redeemcoderedemption.GroupNameValidator = redeemcoderedemptionDescGroupName.Validators[0].(func(string) error)
+	// redeemcoderedemptionDescUserEmail is the schema descriptor for user_email field.
+	redeemcoderedemptionDescUserEmail := redeemcoderedemptionFields[7].Descriptor()
+	// redeemcoderedemption.DefaultUserEmail holds the default value on creation for the user_email field.
+	redeemcoderedemption.DefaultUserEmail = redeemcoderedemptionDescUserEmail.Default.(string)
+	// redeemcoderedemption.UserEmailValidator is a validator for the "user_email" field. It is called by the builders before save.
+	redeemcoderedemption.UserEmailValidator = redeemcoderedemptionDescUserEmail.Validators[0].(func(string) error)
+	// redeemcoderedemptionDescRedeemedAt is the schema descriptor for redeemed_at field.
+	redeemcoderedemptionDescRedeemedAt := redeemcoderedemptionFields[8].Descriptor()
+	// redeemcoderedemption.DefaultRedeemedAt holds the default value on creation for the redeemed_at field.
+	redeemcoderedemption.DefaultRedeemedAt = redeemcoderedemptionDescRedeemedAt.Default.(func() time.Time)
+	// redeemcoderedemptionDescType is the schema descriptor for type field.
+	redeemcoderedemptionDescType := redeemcoderedemptionFields[10].Descriptor()
+	// redeemcoderedemption.TypeValidator is a validator for the "type" field. It is called by the builders before save.
+	redeemcoderedemption.TypeValidator = redeemcoderedemptionDescType.Validators[0].(func(string) error)
+	// redeemcoderedemptionDescValidityDays is the schema descriptor for validity_days field.
+	redeemcoderedemptionDescValidityDays := redeemcoderedemptionFields[13].Descriptor()
+	// redeemcoderedemption.DefaultValidityDays holds the default value on creation for the validity_days field.
+	redeemcoderedemption.DefaultValidityDays = redeemcoderedemptionDescValidityDays.Default.(int)
+	// redeemcoderedemptionDescSource is the schema descriptor for source field.
+	redeemcoderedemptionDescSource := redeemcoderedemptionFields[14].Descriptor()
+	// redeemcoderedemption.DefaultSource holds the default value on creation for the source field.
+	redeemcoderedemption.DefaultSource = redeemcoderedemptionDescSource.Default.(string)
+	// redeemcoderedemption.SourceValidator is a validator for the "source" field. It is called by the builders before save.
+	redeemcoderedemption.SourceValidator = redeemcoderedemptionDescSource.Validators[0].(func(string) error)
 	securitysecretMixin := schema.SecuritySecret{}.Mixin()
 	securitysecretMixinFields0 := securitysecretMixin[0].Fields()
 	_ = securitysecretMixinFields0

@@ -1446,6 +1446,52 @@ func HasRedeemCodesWith(preds ...predicate.RedeemCode) predicate.User {
 	})
 }
 
+// HasCreatedRedeemCodes applies the HasEdge predicate on the "created_redeem_codes" edge.
+func HasCreatedRedeemCodes() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CreatedRedeemCodesTable, CreatedRedeemCodesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCreatedRedeemCodesWith applies the HasEdge predicate on the "created_redeem_codes" edge with a given conditions (other predicates).
+func HasCreatedRedeemCodesWith(preds ...predicate.RedeemCode) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newCreatedRedeemCodesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasRedeemCodeRedemptions applies the HasEdge predicate on the "redeem_code_redemptions" edge.
+func HasRedeemCodeRedemptions() predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, RedeemCodeRedemptionsTable, RedeemCodeRedemptionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasRedeemCodeRedemptionsWith applies the HasEdge predicate on the "redeem_code_redemptions" edge with a given conditions (other predicates).
+func HasRedeemCodeRedemptionsWith(preds ...predicate.RedeemCodeRedemption) predicate.User {
+	return predicate.User(func(s *sql.Selector) {
+		step := newRedeemCodeRedemptionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // HasSubscriptions applies the HasEdge predicate on the "subscriptions" edge.
 func HasSubscriptions() predicate.User {
 	return predicate.User(func(s *sql.Selector) {

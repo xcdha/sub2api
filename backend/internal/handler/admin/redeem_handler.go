@@ -12,7 +12,9 @@ import (
 
 	"github.com/Wei-Shaw/sub2api/internal/handler/dto"
 	infraerrors "github.com/Wei-Shaw/sub2api/internal/pkg/errors"
+	"github.com/Wei-Shaw/sub2api/internal/pkg/pagination"
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
+	middleware "github.com/Wei-Shaw/sub2api/internal/server/middleware"
 	"github.com/Wei-Shaw/sub2api/internal/service"
 
 	"github.com/gin-gonic/gin"
@@ -39,6 +41,7 @@ type GenerateRedeemCodesRequest struct {
 	Value         float64    `json:"value"`
 	GroupID       *int64     `json:"group_id"`      // 订阅类型必填
 	ValidityDays  int        `json:"validity_days"` // 订阅类型使用，正数增加/负数退款扣减
+	MaxUses       *int       `json:"max_uses"`      // 0 表示不限次，省略时默认为1
 	ExpiresAt     *time.Time `json:"expires_at"`
 	ExpiresInDays *int       `json:"expires_in_days" binding:"omitempty,min=1,max=3650"`
 }
@@ -127,6 +130,70 @@ func (h *RedeemHandler) GetByID(c *gin.Context) {
 	response.Success(c, dto.RedeemCodeFromServiceAdmin(code))
 }
 
+// Update edits one redeem code without resetting omitted fields.
+// PUT /api/v1/admin/redeem-codes/:id
+func (h *RedeemHandler) Update(c *gin.Context) {
+	if h.redeemService == nil {
+		response.InternalError(c, "redeem service not configured")
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid redeem code ID")
+		return
+	}
+	var fields dto.UpdateRedeemCodeFields
+	if err := c.ShouldBindJSON(&fields); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	updateFields := service.RedeemCodeUpdateFields{
+		Code: fields.Code, Status: fields.Status, Notes: fields.Notes, Type: fields.Type,
+		Value: fields.Value, MaxUses: fields.MaxUses, ValidityDays: fields.ValidityDays,
+	}
+	if fields.ExpiresAt.Set {
+		updateFields.ExpiresAt = service.NullableTimeUpdate{Set: true, Value: fields.ExpiresAt.Value}
+	}
+	if fields.GroupID.Set {
+		updateFields.GroupID = service.NullableInt64Update{Set: true, Value: fields.GroupID.Value}
+	}
+	if err := h.redeemService.UpdateFields(c.Request.Context(), id, updateFields); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	updated, err := h.adminService.GetRedeemCode(c.Request.Context(), id)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, dto.RedeemCodeFromServiceAdmin(updated))
+}
+
+// ListRedemptions returns the immutable use ledger for one code.
+// GET /api/v1/admin/redeem-codes/:id/redemptions
+func (h *RedeemHandler) ListRedemptions(c *gin.Context) {
+	if h.redeemService == nil {
+		response.InternalError(c, "redeem service not configured")
+		return
+	}
+	id, err := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err != nil || id <= 0 {
+		response.BadRequest(c, "Invalid redeem code ID")
+		return
+	}
+	page, pageSize := response.ParsePagination(c)
+	rows, result, err := h.redeemService.ListRedemptionsByCode(c.Request.Context(), id, pagination.PaginationParams{Page: page, PageSize: pageSize})
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	out := make([]dto.AdminRedeemCodeRedemption, 0, len(rows))
+	for i := range rows {
+		out = append(out, *dto.RedeemCodeRedemptionFromService(&rows[i]))
+	}
+	response.Paginated(c, out, result.Total, page, pageSize)
+}
+
 // Generate handles generating new redeem codes
 // POST /api/v1/admin/redeem-codes/generate
 func (h *RedeemHandler) Generate(c *gin.Context) {
@@ -142,14 +209,21 @@ func (h *RedeemHandler) Generate(c *gin.Context) {
 		return
 	}
 
+	var createdBy *int64
+	if subject, ok := middleware.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 {
+		createdBy = &subject.UserID
+	}
 	executeAdminIdempotentJSON(c, "admin.redeem_codes.generate", req, service.DefaultWriteIdempotencyTTL(), func(ctx context.Context) (any, error) {
 		codes, execErr := h.adminService.GenerateRedeemCodes(ctx, &service.GenerateRedeemCodesInput{
-			Count:        req.Count,
-			Type:         req.Type,
-			Value:        req.Value,
-			GroupID:      req.GroupID,
-			ValidityDays: req.ValidityDays,
-			ExpiresAt:    expiresAt,
+			Count:           req.Count,
+			Type:            req.Type,
+			Value:           req.Value,
+			MaxUses:         req.MaxUses,
+			Source:          "admin_generated",
+			CreatedByUserID: createdBy,
+			GroupID:         req.GroupID,
+			ValidityDays:    req.ValidityDays,
+			ExpiresAt:       expiresAt,
 		})
 		if execErr != nil {
 			return nil, execErr
@@ -209,15 +283,23 @@ func (h *RedeemHandler) CreateAndRedeem(c *gin.Context) {
 			return nil, err
 		}
 
+		var createdBy *int64
+		if subject, ok := middleware.GetAuthSubjectFromContext(c); ok && subject.UserID > 0 {
+			createdBy = &subject.UserID
+		}
+		maxUses := 1
 		createErr := h.redeemService.CreateCode(ctx, &service.RedeemCode{
-			Code:         req.Code,
-			Type:         req.Type,
-			Value:        req.Value,
-			Status:       service.StatusUnused,
-			Notes:        req.Notes,
-			GroupID:      req.GroupID,
-			ValidityDays: req.ValidityDays,
-			ExpiresAt:    expiresAt,
+			Code:            req.Code,
+			Type:            req.Type,
+			Value:           req.Value,
+			Status:          service.StatusUnused,
+			Notes:           req.Notes,
+			MaxUses:         maxUses,
+			Source:          "admin_create_and_redeem",
+			CreatedByUserID: createdBy,
+			GroupID:         req.GroupID,
+			ValidityDays:    req.ValidityDays,
+			ExpiresAt:       expiresAt,
 		})
 		if createErr != nil {
 			// Unique code race: if code now exists, use idempotent semantics by used_by.
@@ -275,7 +357,11 @@ func (h *RedeemHandler) Delete(c *gin.Context) {
 		return
 	}
 
-	err = h.adminService.DeleteRedeemCode(c.Request.Context(), codeID)
+	if h.redeemService != nil {
+		err = h.redeemService.Delete(c.Request.Context(), codeID)
+	} else {
+		err = h.adminService.DeleteRedeemCode(c.Request.Context(), codeID)
+	}
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
@@ -295,15 +381,41 @@ func (h *RedeemHandler) BatchDelete(c *gin.Context) {
 		return
 	}
 
-	deleted, err := h.adminService.BatchDeleteRedeemCodes(c.Request.Context(), req.IDs)
-	if err != nil {
-		response.ErrorFrom(c, err)
+	if len(req.IDs) > 1000 {
+		response.BadRequest(c, "Cannot delete more than 1000 codes at once")
 		return
 	}
-
+	ids := make([]int64, 0, len(req.IDs))
+	seen := make(map[int64]struct{}, len(req.IDs))
+	for _, id := range req.IDs {
+		if id <= 0 {
+			response.BadRequest(c, "Invalid redeem code ID")
+			return
+		}
+		if _, ok := seen[id]; !ok {
+			seen[id] = struct{}{}
+			ids = append(ids, id)
+		}
+	}
+	deleted := 0
+	skipped := make([]gin.H, 0)
+	for _, id := range ids {
+		var err error
+		if h.redeemService != nil {
+			err = h.redeemService.Delete(c.Request.Context(), id)
+		} else {
+			err = h.adminService.DeleteRedeemCode(c.Request.Context(), id)
+		}
+		if err != nil {
+			skipped = append(skipped, gin.H{"id": id, "reason": err.Error()})
+			continue
+		}
+		deleted++
+	}
 	response.Success(c, gin.H{
 		"deleted": deleted,
-		"message": "Redeem codes deleted successfully",
+		"skipped": skipped,
+		"message": "Redeem codes deleted",
 	})
 }
 
@@ -338,10 +450,12 @@ func (h *RedeemHandler) BatchUpdate(c *gin.Context) {
 
 func redeemBatchUpdateFieldsFromDTO(in dto.BatchUpdateRedeemCodeFields) service.RedeemCodeBatchUpdateFields {
 	out := service.RedeemCodeBatchUpdateFields{
-		Status: in.Status,
-		Notes:  in.Notes,
-		Type:   in.Type,
-		Value:  in.Value,
+		Status:       in.Status,
+		Notes:        in.Notes,
+		Type:         in.Type,
+		Value:        in.Value,
+		MaxUses:      in.MaxUses,
+		ValidityDays: in.ValidityDays,
 	}
 	if in.ExpiresAt.Set {
 		out.ExpiresAt = service.NullableTimeUpdate{Set: true, Value: in.ExpiresAt.Value}
@@ -356,8 +470,23 @@ func redeemBatchUpdateFieldsFromDTO(in dto.BatchUpdateRedeemCodeFields) service.
 // POST /api/v1/admin/redeem-codes/:id/expire
 func (h *RedeemHandler) Expire(c *gin.Context) {
 	codeID, err := strconv.ParseInt(c.Param("id"), 10, 64)
-	if err != nil {
+	if err != nil || codeID <= 0 {
 		response.BadRequest(c, "Invalid redeem code ID")
+		return
+	}
+
+	if h.redeemService != nil {
+		status := service.StatusExpired
+		if err := h.redeemService.UpdateFields(c.Request.Context(), codeID, service.RedeemCodeUpdateFields{Status: &status}); err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		code, err := h.adminService.GetRedeemCode(c.Request.Context(), codeID)
+		if err != nil {
+			response.ErrorFrom(c, err)
+			return
+		}
+		response.Success(c, dto.RedeemCodeFromServiceAdmin(code))
 		return
 	}
 
@@ -366,7 +495,6 @@ func (h *RedeemHandler) Expire(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-
 	response.Success(c, dto.RedeemCodeFromServiceAdmin(code))
 }
 
@@ -412,7 +540,7 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 	writer := csv.NewWriter(&buf)
 
 	// Write header
-	if err := writer.Write([]string{"id", "code", "type", "value", "status", "used_by", "used_by_email", "used_at", "expires_at", "created_at"}); err != nil {
+	if err := writer.Write([]string{"id", "code", "type", "value", "status", "used_count", "max_uses", "source", "created_by_user_id", "used_by", "used_by_email", "used_at", "expires_at", "created_at"}); err != nil {
 		response.InternalError(c, "Failed to export redeem codes: "+err.Error())
 		return
 	}
@@ -422,6 +550,10 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 		usedBy := ""
 		if code.UsedBy != nil {
 			usedBy = fmt.Sprintf("%d", *code.UsedBy)
+		}
+		createdBy := ""
+		if code.CreatedByUserID != nil {
+			createdBy = fmt.Sprintf("%d", *code.CreatedByUserID)
 		}
 		usedByEmail := ""
 		if code.User != nil {
@@ -439,8 +571,12 @@ func (h *RedeemHandler) Export(c *gin.Context) {
 			fmt.Sprintf("%d", code.ID),
 			code.Code,
 			code.Type,
-			fmt.Sprintf("%.2f", code.Value),
+			strconv.FormatFloat(code.Value, 'f', -1, 64),
 			code.Status,
+			fmt.Sprintf("%d", code.UsedCount),
+			fmt.Sprintf("%d", code.MaxUses),
+			code.Source,
+			createdBy,
 			usedBy,
 			usedByEmail,
 			usedAt,
