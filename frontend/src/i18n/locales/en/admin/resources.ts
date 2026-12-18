@@ -248,6 +248,7 @@ export default {
       systemLedgerNotesOnly: 'System-generated ledger entries are immutable; only notes can be changed.',
       generateCodes: 'Generate Codes',
       searchCodes: 'Search codes or email...',
+      codesByType: 'Redeem codes by type',
       allTypes: 'All Types',
       allStatus: 'All Status',
       balance: 'Balance',

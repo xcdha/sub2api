@@ -3,10 +3,11 @@ import { flushPromises, mount } from '@vue/test-utils'
 
 import RedeemView from '../RedeemView.vue'
 
-const { listRedeemCodes, batchUpdateRedeemCodes, getAllGroups, showSuccess, showError, showInfo } =
+const { listRedeemCodes, batchUpdateRedeemCodes, updateRedeemCode, getAllGroups, showSuccess, showError, showInfo } =
   vi.hoisted(() => ({
     listRedeemCodes: vi.fn(),
     batchUpdateRedeemCodes: vi.fn(),
+    updateRedeemCode: vi.fn(),
     getAllGroups: vi.fn(),
     showSuccess: vi.fn(),
     showError: vi.fn(),
@@ -21,6 +22,7 @@ vi.mock('@/api/admin', () => ({
       delete: vi.fn(),
       batchDelete: vi.fn(),
       batchUpdate: batchUpdateRedeemCodes,
+      update: updateRedeemCode,
       exportCodes: vi.fn()
     },
     groups: {
@@ -106,6 +108,7 @@ describe('admin RedeemView batch update', () => {
 
     listRedeemCodes.mockReset()
     batchUpdateRedeemCodes.mockReset()
+    updateRedeemCode.mockReset()
     getAllGroups.mockReset()
     showSuccess.mockReset()
     showError.mockReset()
@@ -118,6 +121,8 @@ describe('admin RedeemView batch update', () => {
           code: 'CODE-1',
           type: 'balance',
           value: 10,
+          max_uses: 1,
+          used_count: 0,
           status: 'unused',
           used_by: null,
           used_at: null,
@@ -129,6 +134,8 @@ describe('admin RedeemView batch update', () => {
           code: 'CODE-2',
           type: 'balance',
           value: 20,
+          max_uses: 1,
+          used_count: 0,
           status: 'unused',
           used_by: null,
           used_at: null,
@@ -142,7 +149,53 @@ describe('admin RedeemView batch update', () => {
       pages: 1
     })
     batchUpdateRedeemCodes.mockResolvedValue({ updated: 1, message: 'ok' })
+    updateRedeemCode.mockResolvedValue({ id: 1, max_uses: 5 })
     getAllGroups.mockResolvedValue([])
+  })
+
+  it('loads and paginates codes within the selected type tab', async () => {
+    const wrapper = mount(RedeemView, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          TablePageLayout: {
+            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          },
+          DataTable: DataTableStub,
+          Pagination: {
+            props: ['page'],
+            emits: ['update:page'],
+            template: '<button data-test="next-page" @click="$emit(\'update:page\', page + 1)">Next</button>'
+          },
+          ConfirmDialog: true,
+          Select: SelectStub,
+          GroupBadge: true,
+          GroupOptionItem: true,
+          Icon: true,
+          Teleport: true
+        }
+      }
+    })
+
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({ type: 'balance' }), expect.any(Object))
+
+    await wrapper.get('[data-test="redeem-type-tab-concurrency"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({ type: 'concurrency' }), expect.any(Object))
+
+    await wrapper.get('[data-test="next-page"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(2, expect.any(Number), expect.objectContaining({ type: 'concurrency' }), expect.any(Object))
+
+    await wrapper.get('[data-test="redeem-type-tab-balance"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(1, expect.any(Number), expect.objectContaining({ type: 'balance' }), expect.any(Object))
+
+    await wrapper.get('[data-test="redeem-type-tab-concurrency"]').trigger('click')
+    await flushPromises()
+    expect(listRedeemCodes).toHaveBeenLastCalledWith(2, expect.any(Number), expect.objectContaining({ type: 'concurrency' }), expect.any(Object))
   })
 
   it('submits only checked fields for selected redeem codes', async () => {
@@ -183,5 +236,61 @@ describe('admin RedeemView batch update', () => {
       notes: 'maintenance'
     })
     expect(showSuccess).toHaveBeenCalledWith('admin.redeem.batchUpdateSuccess')
+  })
+
+  it('saves a changed maximum-use limit instead of reporting no changes', async () => {
+    listRedeemCodes.mockResolvedValue({
+      items: [
+        {
+          id: 1,
+          code: 'LIMIT-CODE',
+          type: 'balance',
+          value: 10,
+          max_uses: 2,
+          used_count: 1,
+          status: 'active',
+          used_by: null,
+          used_at: null,
+          created_at: '2026-01-01T00:00:00Z',
+          expires_at: null
+        }
+      ],
+      total: 1,
+      page: 1,
+      page_size: 20,
+      pages: 1
+    })
+
+    const wrapper = mount(RedeemView, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          TablePageLayout: {
+            template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>'
+          },
+          DataTable: DataTableStub,
+          Pagination: true,
+          ConfirmDialog: true,
+          Select: SelectStub,
+          GroupBadge: true,
+          GroupOptionItem: true,
+          Icon: true,
+          Teleport: true
+        }
+      }
+    })
+
+    await flushPromises()
+    await wrapper.get('[data-test="edit-code"]').trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-test="edit-max-uses-input"]').setValue('5')
+    await wrapper.get('[data-test="redeem-edit-form"]').trigger('submit')
+    await flushPromises()
+
+    expect(batchUpdateRedeemCodes).not.toHaveBeenCalled()
+    expect(showInfo).not.toHaveBeenCalledWith('admin.redeem.noChanges')
+    expect(updateRedeemCode).toHaveBeenCalledWith(1, { max_uses: 5 })
+    expect(showSuccess).toHaveBeenCalledWith('admin.redeem.editSuccess')
   })
 })

@@ -14,16 +14,10 @@
             />
           </div>
           <Select
-            v-model="filters.type"
-            :options="filterTypeOptions"
-            class="w-36"
-            @change="loadCodes"
-          />
-          <Select
             v-model="filters.status"
             :options="filterStatusOptions"
             class="w-36"
-            @change="loadCodes"
+            @change="handleStatusChange"
           />
 
           <!-- Right: Action buttons -->
@@ -59,6 +53,21 @@
               {{ t('admin.redeem.generateCodes') }}
             </button>
           </div>
+        </div>
+        <div class="mt-3 flex w-full gap-2 overflow-x-auto border-b border-gray-200 pb-1 dark:border-dark-700" role="tablist" :aria-label="t('admin.redeem.codesByType')">
+          <button
+            v-for="tab in redeemTypeTabs"
+            :key="tab.value"
+            type="button"
+            role="tab"
+            :aria-selected="filters.type === tab.value"
+            :data-test="`redeem-type-tab-${tab.value}`"
+            class="shrink-0 rounded-t-lg border-b-2 px-3 py-2 text-sm font-medium transition-colors"
+            :class="filters.type === tab.value ? 'border-primary-600 text-primary-700 dark:text-primary-300' : 'border-transparent text-gray-500 hover:text-gray-800 dark:text-gray-400 dark:hover:text-gray-200'"
+            @click="selectTypeTab(tab.value)"
+          >
+            {{ tab.label }}
+          </button>
         </div>
       </template>
 
@@ -872,13 +881,25 @@ const typeOptions = computed(() => [
   { value: 'invitation', label: t('admin.redeem.invitation') }
 ])
 
-const filterTypeOptions = computed(() => [
-  { value: '', label: t('admin.redeem.allTypes') },
-  { value: 'balance', label: t('admin.redeem.balance') },
-  { value: 'concurrency', label: t('admin.redeem.concurrency') },
-  { value: 'subscription', label: t('admin.redeem.subscription') },
-  { value: 'invitation', label: t('admin.redeem.invitation') }
+type RedeemAdminListType = NonNullable<NonNullable<Parameters<typeof adminAPI.redeem.list>[2]>['type']>
+
+const redeemTypeTabs = computed(() => [
+  { value: 'balance' as RedeemAdminListType, label: t('admin.redeem.types.balance') },
+  { value: 'concurrency' as RedeemAdminListType, label: t('admin.redeem.types.concurrency') },
+  { value: 'subscription' as RedeemAdminListType, label: t('admin.redeem.types.subscription') },
+  { value: 'invitation' as RedeemAdminListType, label: t('admin.redeem.types.invitation') },
+  { value: 'admin_balance' as RedeemAdminListType, label: t('admin.redeem.types.admin_balance') },
+  { value: 'admin_concurrency' as RedeemAdminListType, label: t('admin.redeem.types.admin_concurrency') }
 ])
+
+const redeemTypePage = reactive<Record<string, number>>({
+  balance: 1,
+  concurrency: 1,
+  subscription: 1,
+  invitation: 1,
+  admin_balance: 1,
+  admin_concurrency: 1
+})
 
 const filterStatusOptions = computed(() => [
   { value: '', label: t('admin.redeem.allStatus') },
@@ -907,7 +928,7 @@ const generating = ref(false)
 const batchUpdating = ref(false)
 const searchQuery = ref('')
 const filters = reactive({
-  type: '',
+  type: 'balance' as RedeemAdminListType,
   status: ''
 })
 const pagination = reactive({
@@ -1027,7 +1048,7 @@ watch(
 )
 
 const buildRedeemQueryFilters = () => ({
-  type: (filters.type || undefined) as RedeemCodeType | undefined,
+  type: filters.type as RedeemCode['type'],
   status: (filters.status || undefined) as 'active' | 'used' | 'expired' | 'unused' | 'disabled' | undefined,
   search: searchQuery.value || undefined,
   sort_by: sortState.sort_by,
@@ -1081,26 +1102,44 @@ let searchTimeout: ReturnType<typeof setTimeout>
 const handleSearch = () => {
   clearTimeout(searchTimeout)
   searchTimeout = setTimeout(() => {
-    pagination.page = 1
+    resetRedeemTypePages()
     loadCodes()
   }, 300)
 }
 
+const resetRedeemTypePages = () => {
+  for (const key of Object.keys(redeemTypePage)) redeemTypePage[key] = 1
+  pagination.page = 1
+}
+
+const selectTypeTab = (type: RedeemCode['type']) => {
+  if (filters.type === type) return
+  filters.type = type
+  pagination.page = redeemTypePage[type] || 1
+  loadCodes()
+}
+
+const handleStatusChange = () => {
+  resetRedeemTypePages()
+  loadCodes()
+}
+
 const handlePageChange = (page: number) => {
   pagination.page = page
+  redeemTypePage[filters.type] = page
   loadCodes()
 }
 
 const handlePageSizeChange = (pageSize: number) => {
   pagination.page_size = pageSize
-  pagination.page = 1
+  resetRedeemTypePages()
   loadCodes()
 }
 
 const handleSort = (key: string, order: 'asc' | 'desc') => {
   sortState.sort_by = key
   sortState.sort_order = order
-  pagination.page = 1
+  resetRedeemTypePages()
   loadCodes()
 }
 
@@ -1329,6 +1368,11 @@ const closeEditDialog = () => {
   if (!savingEdit.value) showEditDialog.value = false
 }
 
+const normalizedMaxUses = (value: unknown, fallback = 1): number => {
+  const parsed = Number(value)
+  return Number.isFinite(parsed) ? Math.max(0, Math.floor(parsed)) : fallback
+}
+
 const saveEditedCode = async () => {
   const original = editingCode.value
   if (!original) return
@@ -1343,8 +1387,9 @@ const saveEditedCode = async () => {
     if (!editingHasRedemptions.value && editForm.code !== original.code) fields.code = editForm.code
     if (typeChanged) fields.type = nextType
     if (typeChanged || nextValue !== original.value) fields.value = nextValue
-    const nextMaxUses = nextType === 'invitation' ? 1 : Math.floor(editForm.max_uses)
-    if (nextMaxUses !== (original.max_uses ?? 1)) fields.max_uses = nextMaxUses
+    const originalMaxUses = normalizedMaxUses(original.max_uses)
+    const nextMaxUses = nextType === 'invitation' ? 1 : normalizedMaxUses(editForm.max_uses, originalMaxUses)
+    if (nextMaxUses !== originalMaxUses) fields.max_uses = nextMaxUses
     if (editForm.status !== original.status) fields.status = editForm.status
     if (editForm.notes !== (original.notes || '')) fields.notes = editForm.notes
 
@@ -1376,6 +1421,9 @@ const saveEditedCode = async () => {
   try {
     await adminAPI.redeem.update(original.id, fields)
     appStore.showSuccess(t('admin.redeem.editSuccess'))
+    if (fields.type && fields.type !== original.type) {
+      resetRedeemTypePages()
+    }
     showEditDialog.value = false
     editingCode.value = null
     await loadCodes()
@@ -1483,23 +1531,27 @@ const confirmBatchDelete = async () => {
 
 const confirmDeleteUnused = async () => {
   try {
-    const ids: number[] = []
-    for (const status of ['unused', 'active'] as const) {
-      let page = 1
-      let pages = 1
-      do {
-        const response = await adminAPI.redeem.list(page, 1000, { status })
-        ids.push(...response.items.filter((code) => (code.used_count ?? 0) === 0).map((code) => code.id))
-        pages = response.pages
-        page += 1
-      } while (page <= pages)
+    const ids = new Set<number>()
+    for (const { value: type } of redeemTypeTabs.value) {
+      for (const status of ['unused', 'active'] as const) {
+        let page = 1
+        let pages = 1
+        do {
+          const response = await adminAPI.redeem.list(page, 1000, { status, type })
+          for (const code of response.items) {
+            if ((code.used_count ?? 0) === 0) ids.add(code.id)
+          }
+          pages = response.pages
+          page += 1
+        } while (page <= pages)
+      }
     }
-    if (!ids.length) {
+    if (!ids.size) {
       appStore.showInfo(t('admin.redeem.noUnusedCodes'))
       showDeleteUnusedDialog.value = false
       return
     }
-    const result = await batchDeleteIds(ids)
+    const result = await batchDeleteIds(Array.from(ids))
     appStore.showSuccess(t('admin.redeem.codesDeleted', { count: result.deleted }))
     if (result.skipped.length) appStore.showInfo(t('admin.redeem.deleteSkipped', { count: result.skipped.length }))
     showDeleteUnusedDialog.value = false
