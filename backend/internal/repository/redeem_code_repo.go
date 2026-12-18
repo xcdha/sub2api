@@ -185,12 +185,16 @@ func nonZeroTimePtr(value time.Time) *time.Time {
 	return &value
 }
 
-func queryRowScan(ctx context.Context, client *dbent.Client, query string, destinations []any, args ...any) error {
+func queryRowScan(ctx context.Context, client *dbent.Client, query string, destinations []any, args ...any) (resultErr error) {
 	rows, err := client.QueryContext(ctx, query, args...)
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); resultErr == nil && closeErr != nil {
+			resultErr = closeErr
+		}
+	}()
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
 			return err
@@ -948,7 +952,10 @@ func (r *redeemCodeRepository) use(ctx context.Context, client *dbent.Client, id
 	if code.ExpiresAt != nil && !code.ExpiresAt.After(now) {
 		return service.ErrRedeemCodeExpired
 	}
-	if code.Status != service.StatusUnused && code.Status != service.StatusActive && !(code.Status == service.StatusUsed && code.MaxUses == 0 && code.UsedCount > 0) {
+	if code.Status != service.StatusUnused && code.Status != service.StatusActive && code.Status != service.StatusUsed {
+		return service.ErrRedeemCodeUsed
+	}
+	if code.Status == service.StatusUsed && (code.MaxUses != 0 || code.UsedCount == 0) {
 		return service.ErrRedeemCodeUsed
 	}
 	if code.MaxUses > 0 && code.UsedCount >= code.MaxUses {
@@ -1195,16 +1202,12 @@ func (r *redeemCodeRepository) ListByUserPaginated(ctx context.Context, userID i
 		out = append(out, *item)
 	}
 	sort.SliceStable(out, func(i, j int) bool {
-		li, lj := time.Time{}, time.Time{}
+		li, lj := out[i].CreatedAt, out[j].CreatedAt
 		if out[i].UsedAt != nil {
 			li = *out[i].UsedAt
-		} else {
-			li = out[i].CreatedAt
 		}
 		if out[j].UsedAt != nil {
 			lj = *out[j].UsedAt
-		} else {
-			lj = out[j].CreatedAt
 		}
 		if li.Equal(lj) {
 			return out[i].ID > out[j].ID
@@ -1224,7 +1227,7 @@ func (r *redeemCodeRepository) ListByUserPaginated(ctx context.Context, userID i
 }
 
 // SumPositiveBalanceByUser returns total recharged amount (sum of value > 0 where type is balance/admin_balance).
-func (r *redeemCodeRepository) SumPositiveBalanceByUser(ctx context.Context, userID int64) (float64, error) {
+func (r *redeemCodeRepository) SumPositiveBalanceByUser(ctx context.Context, userID int64) (result float64, resultErr error) {
 	client := clientFromContext(ctx, r.client)
 	var ledger []struct {
 		Sum float64 `json:"sum"`
@@ -1247,7 +1250,11 @@ func (r *redeemCodeRepository) SumPositiveBalanceByUser(ctx context.Context, use
 	if err != nil {
 		return 0, err
 	}
-	defer legacyRows.Close()
+	defer func() {
+		if closeErr := legacyRows.Close(); resultErr == nil && closeErr != nil {
+			resultErr = closeErr
+		}
+	}()
 	if legacyRows.Next() {
 		var legacyTotal float64
 		if err := legacyRows.Scan(&legacyTotal); err != nil {
@@ -1272,7 +1279,7 @@ func legacyRedeemCodeIDs(ctx context.Context, client *dbent.Client, userID int64
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	ids := make([]int64, 0)
 	for rows.Next() {
 		var id int64

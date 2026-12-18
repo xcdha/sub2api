@@ -15,7 +15,6 @@ import (
 )
 
 // RedeemCode holds the schema definition for the RedeemCode entity.
-//
 type RedeemCode struct {
 	ent.Schema
 }

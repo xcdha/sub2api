@@ -461,7 +461,7 @@ func (s *AuthService) loadOAuthRegistrationInvitation(ctx context.Context, invit
 	return s.redeemRepo.GetByCode(ctx, invitationCode)
 }
 
-func loadOAuthInvitationIdentity(ctx context.Context, client *dbent.Client, code string) (*RedeemCode, error) {
+func loadOAuthInvitationIdentity(ctx context.Context, client *dbent.Client, code string) (result *RedeemCode, resultErr error) {
 	rows, err := client.QueryContext(ctx, `
 		SELECT COALESCE(redeem_code_id, 0), code, type, value, status, used_by, used_count,
 			source, created_at, expires_at, group_id, validity_days, max_uses, notes, deleted_at
@@ -469,7 +469,11 @@ func loadOAuthInvitationIdentity(ctx context.Context, client *dbent.Client, code
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() {
+		if closeErr := rows.Close(); resultErr == nil && closeErr != nil {
+			resultErr = closeErr
+		}
+	}()
 	if !rows.Next() {
 		if err := rows.Err(); err != nil {
 			return nil, err
