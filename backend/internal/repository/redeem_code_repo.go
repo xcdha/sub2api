@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"entgo.io/ent/dialect"
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcoderedemption"
@@ -185,6 +186,10 @@ func nonZeroTimePtr(value time.Time) *time.Time {
 	return &value
 }
 
+func supportsRedeemCodeIdentity(client *dbent.Client) bool {
+	return client != nil && client.Driver().Dialect() == dialect.Postgres
+}
+
 func queryRowScan(ctx context.Context, client *dbent.Client, query string, destinations []any, args ...any) (resultErr error) {
 	rows, err := client.QueryContext(ctx, query, args...)
 	if err != nil {
@@ -205,6 +210,9 @@ func queryRowScan(ctx context.Context, client *dbent.Client, query string, desti
 }
 
 func reserveRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code string, value *service.RedeemCode) error {
+	if !supportsRedeemCodeIdentity(client) {
+		return nil
+	}
 	if value == nil {
 		return service.ErrRedeemCodeInvalid
 	}
@@ -263,6 +271,9 @@ func reserveRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code s
 }
 
 func syncRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code *service.RedeemCode) error {
+	if !supportsRedeemCodeIdentity(client) {
+		return nil
+	}
 	if code == nil {
 		return service.ErrRedeemCodeInvalid
 	}
@@ -290,6 +301,9 @@ func syncRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code *ser
 }
 
 func loadRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code string) (*service.RedeemCode, error) {
+	if !supportsRedeemCodeIdentity(client) {
+		return nil, service.ErrRedeemCodeNotFound
+	}
 	var out service.RedeemCode
 	var usedBy, groupID, redeemCodeID sql.NullInt64
 	var expiresAt, deletedAt sql.NullTime
@@ -324,6 +338,9 @@ func loadRedeemCodeIdentity(ctx context.Context, client *dbent.Client, code stri
 }
 
 func ensureRedeemCodeIdentity(ctx context.Context, client *dbent.Client, row *dbent.RedeemCode) error {
+	if !supportsRedeemCodeIdentity(client) {
+		return nil
+	}
 	if row == nil {
 		return service.ErrRedeemCodeInvalid
 	}
@@ -477,6 +494,9 @@ func (r *redeemCodeRepository) delete(ctx context.Context, client *dbent.Client,
 	now := time.Now().UTC()
 	if _, err := client.RedeemCode.Delete().Where(redeemcode.IDEQ(id)).Exec(ctx); err != nil {
 		return err
+	}
+	if !supportsRedeemCodeIdentity(client) {
+		return nil
 	}
 	result, err := client.ExecContext(ctx, `
 		UPDATE redeem_code_identities
