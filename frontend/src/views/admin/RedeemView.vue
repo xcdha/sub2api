@@ -386,26 +386,13 @@
                     data-test="edit-expiry-option"
                     @change="handleEditExpiryOptionChange"
                   />
-                  <div v-if="editForm.expiry_option === 'custom'" class="flex min-w-0 flex-1 items-center gap-1">
-                    <input
-                      ref="editExpiresInputRef"
-                      v-model="editForm.expires_at_local"
-                      class="input min-w-0 flex-1 scheme-light"
-                      type="datetime-local"
-                      :aria-label="t('admin.redeem.customExpiry')"
-                      data-test="edit-expires-input"
-                    />
-                    <button
-                      type="button"
-                      class="btn btn-secondary shrink-0 px-3"
-                      :aria-label="t('admin.redeem.openDatePicker')"
-                      :title="t('admin.redeem.openDatePicker')"
-                      data-test="edit-expires-picker"
-                      @click="openDateTimePicker(editExpiresInputRef)"
-                    >
-                      <Icon name="calendar" size="sm" />
-                    </button>
-                  </div>
+                  <DateTimePicker
+                    v-if="editForm.expiry_option === 'custom'"
+                    v-model="editForm.expires_at_local"
+                    v-model:open="editDatePickerOpen"
+                    :aria-label="t('admin.redeem.customExpiry')"
+                    test-id="edit-expires-picker"
+                  />
                 </div>
                 <span v-if="editForm.expiry_option === 'custom'" class="input-hint">
                   {{ t('admin.redeem.localTimeZoneHint', { timezone: browserTimeZone }) }}
@@ -447,7 +434,7 @@
     <!-- Generate Codes Dialog -->
     <Teleport to="body">
       <div v-if="showGenerateDialog" class="fixed inset-0 z-50 flex items-center justify-center">
-        <div class="fixed inset-0 bg-black/50" @click="showGenerateDialog = false"></div>
+        <div class="fixed inset-0 bg-black/50" @click="closeGenerateDialog"></div>
         <div
           class="relative z-10 w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-dark-800"
         >
@@ -547,28 +534,13 @@
                   {{ option.label }}
                 </button>
               </div>
-              <div v-if="generateForm.expiry_option === 'custom'" class="mt-2 flex items-center gap-2">
-                <input
-                  ref="generateExpiresInputRef"
-                  v-model="generateForm.custom_expires_at_local"
-                  type="datetime-local"
-                  required
-                  class="input min-w-0 flex-1 scheme-light"
-                  :aria-label="t('admin.redeem.customExpiry')"
-                  :title="t('admin.redeem.customExpiry')"
-                  data-test="generate-expires-input"
-                />
-                <button
-                  type="button"
-                  class="btn btn-secondary shrink-0 px-3"
-                  :aria-label="t('admin.redeem.openDatePicker')"
-                  :title="t('admin.redeem.openDatePicker')"
-                  data-test="generate-expires-picker"
-                  @click="openDateTimePicker(generateExpiresInputRef)"
-                >
-                  <Icon name="calendar" size="sm" />
-                </button>
-              </div>
+              <DateTimePicker
+                v-if="generateForm.expiry_option === 'custom'"
+                v-model="generateForm.custom_expires_at_local"
+                v-model:open="generateDatePickerOpen"
+                :aria-label="t('admin.redeem.customExpiry')"
+                test-id="generate-expires-picker"
+              />
             </div>
             <div>
               <label class="input-label">{{ t('admin.redeem.maxUses') }}</label>
@@ -587,7 +559,7 @@
               />
             </div>
             <div class="flex justify-end gap-3 pt-2">
-              <button type="button" @click="showGenerateDialog = false" class="btn btn-secondary">
+              <button type="button" @click="closeGenerateDialog" class="btn btn-secondary">
                 {{ t('common.cancel') }}
               </button>
               <button type="submit" :disabled="generating" class="btn btn-primary">
@@ -675,26 +647,13 @@
                       data-test="batch-expiry-mode"
                       @change="handleBatchExpiryModeChange"
                     />
-                    <div v-if="batchUpdateForm.expires_mode === 'custom'" class="flex min-w-0 flex-1 items-center gap-1">
-                      <input
-                        ref="batchExpiresInputRef"
-                        v-model="batchUpdateForm.expires_at_local"
-                        type="datetime-local"
-                        class="input min-w-0 flex-1 scheme-light"
-                        :aria-label="t('admin.redeem.customExpiry')"
-                        data-test="batch-expires-input"
-                      />
-                      <button
-                        type="button"
-                        class="btn btn-secondary shrink-0 px-3"
-                        :aria-label="t('admin.redeem.openDatePicker')"
-                        :title="t('admin.redeem.openDatePicker')"
-                        data-test="batch-expires-picker"
-                        @click="openDateTimePicker(batchExpiresInputRef)"
-                      >
-                        <Icon name="calendar" size="sm" />
-                      </button>
-                    </div>
+                    <DateTimePicker
+                      v-if="batchUpdateForm.expires_mode === 'custom'"
+                      v-model="batchUpdateForm.expires_at_local"
+                      v-model:open="batchDatePickerOpen"
+                      :aria-label="t('admin.redeem.customExpiry')"
+                      test-id="batch-expires-picker"
+                    />
                   </div>
                   <span v-if="batchUpdateForm.expires_mode === 'custom'" class="input-hint">{{ t('admin.redeem.localTimeZoneHint', { timezone: browserTimeZone }) }}</span>
                 </template>
@@ -815,7 +774,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, computed, onMounted, onUnmounted, watch, nextTick } from 'vue'
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useAppStore } from '@/stores/app'
 import { useClipboard } from '@/composables/useClipboard'
@@ -841,6 +800,7 @@ import type { Column } from '@/components/common/types'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import TablePageLayout from '@/components/layout/TablePageLayout.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import DateTimePicker from '@/components/common/DateTimePicker.vue'
 import Pagination from '@/components/common/Pagination.vue'
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue'
 import Select from '@/components/common/Select.vue'
@@ -1058,9 +1018,9 @@ const editForm = reactive({
   expires_at_local: '',
   notes: ''
 })
-const editExpiresInputRef = ref<HTMLInputElement | null>(null)
-const batchExpiresInputRef = ref<HTMLInputElement | null>(null)
-const generateExpiresInputRef = ref<HTMLInputElement | null>(null)
+const editDatePickerOpen = ref(false)
+const batchDatePickerOpen = ref(false)
+const generateDatePickerOpen = ref(false)
 const copiedCode = ref<string | null>(null)
 
 const {
@@ -1262,36 +1222,23 @@ const getRedeemCodeExpiresInDays = () => {
   return Number(generateForm.expiry_option)
 }
 
-const openDateTimePicker = (input: HTMLInputElement | null) => {
-  if (!input) return
-  const pickerInput = input as HTMLInputElement & { showPicker?: () => void }
-  if (typeof pickerInput.showPicker === 'function') {
-    try {
-      pickerInput.showPicker()
-      return
-    } catch {
-      // Focus remains a workable fallback for browsers that expose but cannot open showPicker().
-    }
-  }
-  input.focus()
-}
-
 const handleEditExpiryOptionChange = (value: unknown) => {
-  if (value === 'custom') {
-    void nextTick(() => openDateTimePicker(editExpiresInputRef.value))
-  }
+  editDatePickerOpen.value = value === 'custom'
 }
 
 const handleBatchExpiryModeChange = (value: unknown) => {
-  if (value === 'custom') {
-    void nextTick(() => openDateTimePicker(batchExpiresInputRef.value))
-  }
+  batchDatePickerOpen.value = value === 'custom'
 }
 
 const selectGenerateExpiryOption = (value: RedeemCodeExpiryOption) => {
   generateForm.expiry_option = value
   if (value === 'custom') {
-    void nextTick(() => openDateTimePicker(generateExpiresInputRef.value))
+    if (!generateForm.custom_expires_at_local) {
+      generateForm.custom_expires_at_local = toDatetimeLocalInputValue(
+        new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      )
+    }
+    generateDatePickerOpen.value = true
   }
 }
 
@@ -1334,6 +1281,7 @@ const openBatchUpdateDialog = () => {
 }
 
 const closeBatchUpdateDialog = () => {
+  batchDatePickerOpen.value = false
   showBatchUpdateDialog.value = false
 }
 
@@ -1388,6 +1336,11 @@ const buildBatchUpdateFields = (): BatchUpdateRedeemCodeFields | null => {
   return Object.keys(fields).length > 0 ? fields : null
 }
 
+const closeGenerateDialog = () => {
+  generateDatePickerOpen.value = false
+  showGenerateDialog.value = false
+}
+
 const handleGenerateCodes = async () => {
   // 订阅类型必须选择分组
   if (generateForm.type === 'subscription' && !generateForm.group_id) {
@@ -1415,6 +1368,7 @@ const handleGenerateCodes = async () => {
         ? new Date(parseDateTimeLocalInput(generateForm.custom_expires_at_local)! * 1000).toISOString()
         : undefined
     )
+    generateDatePickerOpen.value = false
     showGenerateDialog.value = false
     generatedCodes.value = result
     showResultDialog.value = true
@@ -1423,6 +1377,7 @@ const handleGenerateCodes = async () => {
     generateForm.validity_days = 30
     generateForm.expiry_option = 'never'
     generateForm.custom_expires_at_local = ''
+    generateDatePickerOpen.value = false
     loadCodes()
   } catch (error: any) {
     appStore.showError(error.response?.data?.detail || t('admin.redeem.failedToGenerate'))
@@ -1482,7 +1437,10 @@ const openEditDialog = (code: RedeemCode) => {
 }
 
 const closeEditDialog = () => {
-  if (!savingEdit.value) showEditDialog.value = false
+  if (!savingEdit.value) {
+    editDatePickerOpen.value = false
+    showEditDialog.value = false
+  }
 }
 
 const normalizedMaxUses = (value: unknown, fallback = 1): number => {
@@ -1548,6 +1506,7 @@ const saveEditedCode = async () => {
     if (fields.type && fields.type !== original.type) {
       resetRedeemTypePages()
     }
+    editDatePickerOpen.value = false
     showEditDialog.value = false
     editingCode.value = null
     await loadCodes()

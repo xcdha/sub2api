@@ -118,7 +118,6 @@ const stubs = {
   Teleport: true
 }
 
-const originalShowPickerDescriptor = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'showPicker')
 const mountView = () => mount(RedeemView, { attachTo: document.body, global: { stubs } })
 
 const chooseSelectOption = async (wrapper: ReturnType<typeof mountView>, testId: string, label: string) => {
@@ -158,11 +157,6 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
 
   afterEach(() => {
     vi.restoreAllMocks()
-    if (originalShowPickerDescriptor) {
-      Object.defineProperty(HTMLInputElement.prototype, 'showPicker', originalShowPickerDescriptor)
-    } else {
-      Reflect.deleteProperty(HTMLInputElement.prototype, 'showPicker')
-    }
     document.body.innerHTML = ''
   })
 
@@ -296,12 +290,7 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     expect(generateRedeemCodes).toHaveBeenCalledWith(1, 'invitation', 0, undefined, undefined, undefined, 10, undefined)
   })
 
-  it('opens custom expiry directly from generation presets and submits its local date', async () => {
-    const showPicker = vi.fn()
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      configurable: true,
-      value: showPicker
-    })
+  it('opens the custom date and time dialog directly from generation presets', async () => {
     const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="generate-open"]').trigger('click')
@@ -310,11 +299,13 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     await wrapper.get('[data-test="generate-expiry-option-custom"]').trigger('click')
     await flushPromises()
 
-    const customDate = wrapper.get('[data-test="generate-expires-input"]')
-    expect(customDate.classes()).toContain('scheme-light')
-    expect(customDate.classes()).not.toContain('dark:scheme-dark')
-    expect(showPicker).toHaveBeenCalledTimes(1)
-    await customDate.setValue('2026-02-08T12:00')
+    expect(wrapper.get('[data-test="generate-expires-picker"]').exists()).toBe(true)
+    expect(wrapper.get('[data-test="datetime-picker-confirm"]').exists()).toBe(true)
+    await wrapper.get('[data-calendar-day="2026-02-08"]').trigger('click')
+    await wrapper.get('[data-test="datetime-picker-hour"]').setValue('12')
+    await wrapper.get('[data-test="datetime-picker-minute"]').setValue('00')
+    await wrapper.get('[data-test="datetime-picker-confirm"]').trigger('click')
+    await flushPromises()
     await wrapper.get('[data-test="generate-form"]').trigger('submit')
     await flushPromises()
 
@@ -361,13 +352,8 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     expect(updateRedeemCode).toHaveBeenCalledWith(41, { max_uses: 0 })
   })
 
-  it('opens the native picker for custom expiry in the inline control and sends the selected datetime', async () => {
-    const showPicker = vi.fn()
-    Object.defineProperty(HTMLInputElement.prototype, 'showPicker', {
-      configurable: true,
-      value: showPicker
-    })
-
+  it('opens the app datetime dialog for custom expiry and saves its selection', async () => {
+    rows = [makeInvitationCode({ expires_at: '2026-03-15T08:30:00.000Z' })]
     const wrapper = mountView()
     await flushPromises()
     await wrapper.get('[data-test="edit-code"]').trigger('click')
@@ -375,33 +361,19 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     await chooseSelectOption(wrapper, 'edit-expiry-option', 'Custom')
 
     const expiryControl = wrapper.get('[data-test="edit-expiry-control"]')
-    const expiresInput = expiryControl.get('[data-test="edit-expires-input"]')
-    expect(expiresInput.classes()).toContain('scheme-light')
-    expect(expiresInput.classes()).not.toContain('dark:scheme-dark')
     expect(expiryControl.find('[data-test="edit-expiry-option"]').exists()).toBe(true)
-    expect(showPicker).toHaveBeenCalledTimes(1)
-    await expiryControl.get('[data-test="edit-expires-picker"]').trigger('click')
-    expect(showPicker).toHaveBeenCalledTimes(2)
-
-    await expiresInput.setValue('2026-02-14T09:35')
+    expect(expiryControl.get('[data-test="edit-expires-picker"]').text()).toContain('2026-03-15 16:30')
+    await expiryControl.get('[aria-label="admin.redeem.datePickerPreviousMonth"]').trigger('click')
+    await expiryControl.get('[data-calendar-day="2026-02-14"]').trigger('click')
+    await expiryControl.get('[data-test="datetime-picker-hour"]').setValue('09')
+    await expiryControl.get('[data-test="datetime-picker-minute"]').setValue('35')
+    await expiryControl.get('[data-test="datetime-picker-confirm"]').trigger('click')
     await wrapper.get('[data-test="redeem-edit-form"]').trigger('submit')
     await flushPromises()
 
     expect(updateRedeemCode).toHaveBeenCalledWith(41, {
       expires_at: new Date('2026-02-14T09:35').toISOString()
     })
-  })
-
-  it('falls back to focusing the custom date input when showPicker is unavailable', async () => {
-    Reflect.deleteProperty(HTMLInputElement.prototype, 'showPicker')
-    const focus = vi.spyOn(HTMLInputElement.prototype, 'focus')
-    const wrapper = mountView()
-    await flushPromises()
-    await wrapper.get('[data-test="edit-code"]').trigger('click')
-    await flushPromises()
-    await chooseSelectOption(wrapper, 'edit-expiry-option', 'Custom')
-
-    expect(focus).toHaveBeenCalled()
   })
 
   it.each([
@@ -441,7 +413,7 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     await flushPromises()
     await unchangedWrapper.get('[data-test="edit-code"]').trigger('click')
     await flushPromises()
-    expect(unchangedWrapper.get('[data-test="edit-expires-input"]').element).toBeInstanceOf(HTMLInputElement)
+    expect(unchangedWrapper.get('[data-test="edit-expires-picker"]').text()).toContain('2026-03-15 16:30')
     await unchangedWrapper.get('[data-test="redeem-edit-form"]').trigger('submit')
     await flushPromises()
 
@@ -464,11 +436,11 @@ describe('admin RedeemView invitation use limits and expiry controls', () => {
     await chooseSelectOption(wrapper, 'batch-expiry-mode', 'Custom')
 
     const expiryControl = wrapper.get('[data-test="batch-expiry-control"]')
-    const batchExpiresInput = expiryControl.get('[data-test="batch-expires-input"]')
-    expect(batchExpiresInput.classes()).toContain('scheme-light')
-    expect(batchExpiresInput.classes()).not.toContain('dark:scheme-dark')
     expect(expiryControl.get('[data-test="batch-expiry-mode"]').exists()).toBe(true)
-    await batchExpiresInput.setValue('2026-02-20T11:45')
+    await expiryControl.get('[data-calendar-day="2026-02-20"]').trigger('click')
+    await expiryControl.get('[data-test="datetime-picker-hour"]').setValue('11')
+    await expiryControl.get('[data-test="datetime-picker-minute"]').setValue('45')
+    await expiryControl.get('[data-test="datetime-picker-confirm"]').trigger('click')
     await wrapper.get('[data-test="batch-update-form"]').trigger('submit')
     await flushPromises()
 
