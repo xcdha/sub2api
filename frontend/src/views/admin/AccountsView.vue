@@ -2,7 +2,7 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap-reverse items-start justify-between gap-3">
+        <div class="flex flex-wrap items-start justify-between gap-3" data-test="accounts-filters-toolbar">
           <AccountTableFilters
             v-model:searchQuery="params.search"
             :filters="params"

@@ -112,8 +112,8 @@ function mountView(stubActionMenu = true, realUsageCell = false) {
         AppLayout: { template: '<div><slot /></div>' },
         TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>' },
         DataTable: DataTableStub,
-        AccountTableActions: { template: `<div><button data-test="manual-refresh" @click="$emit('refresh')">refresh</button><button data-test="open-create" @click="$emit('create')">create</button><slot name="after" /></div>` },
-        AccountTableFilters: true,
+        AccountTableActions: { template: `<div data-test="account-actions"><button data-test="manual-refresh" @click="$emit('refresh')">refresh</button><button data-test="open-create" @click="$emit('create')">create</button><slot name="after" /></div>` },
+        AccountTableFilters: { template: '<div data-test="account-filter-controls" />' },
         AccountBulkActionsBar: true,
         Pagination: true,
         ConfirmDialog: true,
@@ -186,6 +186,17 @@ describe('admin AccountsView lite account list', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+  })
+
+  it('places the account actions after account filters on mobile layout', async () => {
+    const wrapper = mountView()
+    await flushPromises()
+    const toolbar = wrapper.get('[data-test="accounts-filters-toolbar"]')
+    expect(toolbar.classes()).not.toContain('flex-wrap-reverse')
+    const filters = wrapper.get('[data-test="account-filter-controls"]').element
+    const actions = wrapper.get('[data-test="account-actions"]').element
+    expect(Boolean(filters.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true)
+    wrapper.unmount()
   })
 
   it('loads proxies with account counts and passes them to create and edit modals', async () => {

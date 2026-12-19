@@ -8,6 +8,12 @@ const componentPath = resolve(dirname(fileURLToPath(import.meta.url)), '../Table
 const componentSource = readFileSync(componentPath, 'utf8')
 
 describe('TablePageLayout responsive table scrolling', () => {
+  it('places mobile filters before actions and keeps table content after both', () => {
+    expect(componentSource).toMatch(/\.mobile-mode \.layout-section-filters\s*\{\s*order:\s*1;/)
+    expect(componentSource).toMatch(/\.mobile-mode \.layout-section-actions\s*\{\s*order:\s*2;/)
+    expect(componentSource).toMatch(/\.mobile-mode \.layout-section-scrollable\s*\{\s*order:\s*3;/)
+  })
+
   it('does not disable the table horizontal scroll container in mobile mode', () => {
     const tableWrapperBlocks = Array.from(
       componentSource.matchAll(/([^{}]*:deep\(\.table-wrapper\)[^{}]*)\{([^{}]*)\}/g)

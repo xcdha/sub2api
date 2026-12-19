@@ -1,24 +1,24 @@
 <template>
   <div class="table-page-layout" :class="{ 'mobile-mode': isMobile }">
     <!-- 固定区域：操作按钮 -->
-    <div v-if="$slots.actions" class="layout-section-fixed">
+    <div v-if="$slots.actions" class="layout-section-fixed layout-section-actions" data-test="table-page-actions">
       <slot name="actions" />
     </div>
 
     <!-- 固定区域：搜索和过滤器 -->
-    <div v-if="$slots.filters" class="layout-section-fixed">
+    <div v-if="$slots.filters" class="layout-section-fixed layout-section-filters" data-test="table-page-filters">
       <slot name="filters" />
     </div>
 
     <!-- 滚动区域：表格 -->
-    <div class="layout-section-scrollable">
+    <div class="layout-section-scrollable" data-test="table-page-content">
       <div class="card table-scroll-container">
         <slot name="table" />
       </div>
     </div>
 
     <!-- 固定区域：分页器 -->
-    <div v-if="$slots.pagination" class="layout-section-fixed">
+    <div v-if="$slots.pagination" class="layout-section-fixed layout-section-pagination" data-test="table-page-pagination">
       <slot name="pagination" />
     </div>
   </div>
@@ -89,6 +89,24 @@ onUnmounted(() => {
 
 .table-scroll-container :deep(td) {
   @apply px-5 py-4 text-sm text-gray-700 dark:text-gray-300 border-b border-gray-100 dark:border-dark-800;
+}
+
+/* Mobile reading order is filters, actions, table, pagination. Some screens
+   provide actions as a dedicated slot; keep their controls below the filters. */
+.table-page-layout.mobile-mode .layout-section-filters {
+  order: 1;
+}
+
+.table-page-layout.mobile-mode .layout-section-actions {
+  order: 2;
+}
+
+.table-page-layout.mobile-mode .layout-section-scrollable {
+  order: 3;
+}
+
+.table-page-layout.mobile-mode .layout-section-pagination {
+  order: 4;
 }
 
 /* 移动端：恢复正常滚动 */
