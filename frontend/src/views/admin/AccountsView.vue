@@ -2,8 +2,9 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-start justify-between gap-3" data-test="accounts-filters-toolbar">
+        <div class="mobile-list-toolbar flex flex-wrap items-start justify-between gap-3" data-test="accounts-filters-toolbar">
           <AccountTableFilters
+              class="mobile-list-filters"
             v-model:searchQuery="params.search"
             :filters="params"
             :groups="groups"
@@ -12,6 +13,7 @@
             @update:searchQuery="debouncedReload"
           />
           <AccountTableActions
+            class="mobile-list-actions"
             :loading="loading"
             @refresh="handleManualRefresh"
             @create="showCreate = true"

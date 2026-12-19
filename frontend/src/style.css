@@ -197,6 +197,39 @@
     -webkit-text-fill-color: #111827;
   }
 
+  /* Unified mobile list toolbar: filters/search first, actions below. */
+  @media (max-width: 639px) {
+    .mobile-list-toolbar {
+      display: grid !important;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0.75rem;
+    }
+
+    .mobile-list-filters {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .mobile-list-actions {
+      display: grid !important;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem;
+      width: 100% !important;
+      margin-left: 0 !important;
+    }
+
+    .mobile-list-actions > * {
+      min-width: 0;
+      width: 100%;
+    }
+
+    .mobile-list-actions .btn {
+      width: 100%;
+      justify-content: center;
+      white-space: normal;
+    }
+  }
+
   .input-error {
     @apply border-red-500 focus:border-red-500 focus:ring-red-500/30;
   }

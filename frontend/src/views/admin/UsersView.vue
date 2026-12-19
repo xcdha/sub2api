@@ -3,7 +3,7 @@
     <TablePageLayout>
       <!-- Single Row: Search, Filters, and Actions -->
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
+        <div class="mobile-list-toolbar flex flex-wrap items-center gap-3">
           <!-- Left: Search + Active Filters -->
           <div class="flex min-w-0 basis-full flex-wrap items-center gap-3 md:basis-auto md:flex-1">
             <!-- Search Box -->
@@ -124,7 +124,7 @@
           </div>
 
           <!-- Right: Actions and Settings -->
-          <div class="flex w-full flex-wrap items-center justify-start gap-2 md:w-auto md:justify-end">
+          <div class="mobile-list-actions flex w-full flex-wrap items-center justify-start gap-2 md:w-auto md:justify-end">
             <!-- Mobile: Secondary buttons (icon only) -->
             <div class="flex items-center gap-2 md:contents">
               <!-- Refresh Button -->
