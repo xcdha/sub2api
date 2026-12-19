@@ -2,41 +2,43 @@
   <AppLayout>
     <TablePageLayout>
       <template #filters>
-        <div class="flex flex-wrap items-center gap-3">
-          <!-- Left: Search + Filters -->
-          <div class="flex-1 sm:max-w-64">
+        <div class="grid grid-cols-2 gap-3 sm:flex sm:flex-wrap sm:items-center" data-test="redeem-filters-toolbar">
+          <!-- Search and status keep usable width on phones. -->
+          <div class="col-span-2 min-w-0 sm:flex-1 sm:max-w-64" data-test="redeem-search-container">
             <input
               v-model="searchQuery"
               type="text"
               :placeholder="t('admin.redeem.searchCodes')"
               class="input"
+              data-test="redeem-search-input"
               @input="handleSearch"
             />
           </div>
           <Select
             v-model="filters.status"
             :options="filterStatusOptions"
-            class="w-36"
+            class="col-span-2 w-full sm:col-span-1 sm:w-36"
             @change="handleStatusChange"
           />
 
-          <!-- Right: Action buttons -->
-          <div class="flex flex-1 flex-wrap items-center justify-end gap-2">
+          <!-- A two-column action grid prevents flex shrink from stacking narrow buttons. -->
+          <div class="col-span-2 grid min-w-0 grid-cols-2 gap-2 sm:ml-auto sm:flex sm:flex-1 sm:flex-wrap sm:items-center sm:justify-end" data-test="redeem-actions-grid">
             <button
               @click="loadCodes"
               :disabled="loading"
-              class="btn btn-secondary"
+              class="btn btn-secondary w-full whitespace-nowrap sm:w-auto"
               :title="t('common.refresh')"
             >
               <Icon name="refresh" size="md" :class="loading ? 'animate-spin' : ''" />
+              <span>{{ t('common.refresh') }}</span>
             </button>
-            <button @click="handleExportCodes" class="btn btn-secondary">
+            <button @click="handleExportCodes" class="btn btn-secondary w-full whitespace-nowrap sm:w-auto">
               {{ t('admin.redeem.exportCsv') }}
             </button>
             <button
               v-if="filters.status === 'unused' || filters.status === 'active'"
               @click="showDeleteUnusedDialog = true"
-              class="btn btn-danger"
+              class="btn btn-danger w-full whitespace-nowrap sm:w-auto"
             >
               {{ t('admin.redeem.deleteAllUnused') }}
             </button>
@@ -44,12 +46,12 @@
               data-test="batch-update-open"
               @click="openBatchUpdateDialog"
               :disabled="selectedCount === 0 || batchUpdating"
-              class="btn btn-secondary"
+              class="btn btn-secondary w-full whitespace-nowrap sm:w-auto"
             >
-              <Icon name="edit" size="md" class="mr-2" />
-              {{ t('admin.redeem.batchUpdate') }}
+              <Icon name="edit" size="md" />
+              <span>{{ t('admin.redeem.batchUpdate') }}</span>
             </button>
-            <button data-test="generate-open" @click="showGenerateDialog = true" class="btn btn-primary">
+            <button data-test="generate-open" @click="showGenerateDialog = true" class="btn btn-primary w-full whitespace-nowrap sm:w-auto">
               {{ t('admin.redeem.generateCodes') }}
             </button>
           </div>

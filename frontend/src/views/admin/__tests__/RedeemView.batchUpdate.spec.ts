@@ -158,6 +158,32 @@ describe('admin RedeemView batch update', () => {
     getAllGroups.mockResolvedValue([])
   })
 
+  it('uses a full-width search and a two-column action grid on narrow layouts', async () => {
+    const wrapper = mount(RedeemView, {
+      attachTo: document.body,
+      global: {
+        stubs: {
+          AppLayout: { template: '<div><slot /></div>' },
+          TablePageLayout: { template: '<div><slot name="filters" /><slot name="table" /><slot name="pagination" /></div>' },
+          DataTable: DataTableStub,
+          Pagination: true,
+          ConfirmDialog: true,
+          Select: SelectStub,
+          GroupBadge: true,
+          GroupOptionItem: true,
+          Icon: true,
+          Teleport: true
+        }
+      }
+    })
+    await flushPromises()
+
+    expect(wrapper.get('[data-test="redeem-filters-toolbar"]').classes()).toContain('grid-cols-2')
+    expect(wrapper.get('[data-test="redeem-search-container"]').classes()).toContain('col-span-2')
+    expect(wrapper.get('[data-test="redeem-actions-grid"]').classes()).toContain('grid-cols-2')
+    expect(wrapper.get('[role="tablist"]')).toBeDefined()
+  })
+
   it('loads and paginates codes within the selected type tab', async () => {
     const wrapper = mount(RedeemView, {
       attachTo: document.body,
