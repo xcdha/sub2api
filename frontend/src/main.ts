@@ -23,7 +23,30 @@ function initIOSViewportZoomFix() {
   viewport.setAttribute('content', `${content}, maximum-scale=1.0`)
 }
 
+function initThemeClass() {
+  const savedTheme = localStorage.getItem('theme')
+  const shouldUseDark =
+    savedTheme === 'dark' ||
+    (!savedTheme && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  document.documentElement.classList.toggle('dark', shouldUseDark)
+}
+
+function initVitePreloadErrorRecovery() {
+  window.addEventListener('vite:preloadError', (event) => {
+    const reloadKey = 'chunk_reload_attempted'
+    const lastReload = sessionStorage.getItem(reloadKey)
+    const now = Date.now()
+    if (!lastReload || now - parseInt(lastReload, 10) > 10000) {
+      event.preventDefault()
+      sessionStorage.setItem(reloadKey, now.toString())
+      window.location.reload()
+    }
+  })
+}
+
 async function bootstrap() {
+  initThemeClass()
+  initVitePreloadErrorRecovery()
   initIOSViewportZoomFix()
 
   const app = createApp(App)

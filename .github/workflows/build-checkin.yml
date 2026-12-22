@@ -51,10 +51,10 @@ jobs:
           ls -lh ../sub2api
 
       - name: Package binary and immutable runtime image
-        env:
-          IMAGE_TAG: sub2api-xcdha:v0.2.30-${{ github.sha }}
         run: |
           set -euo pipefail
+          VERSION="$(tr -d '[:space:]' < backend/cmd/server/VERSION)"
+          IMAGE_TAG="sub2api-xcdha:v${VERSION}-${GITHUB_SHA}"
           mkdir -p out image-context/resources
           cp sub2api out/sub2api
           tar czf out/sub2api_checkin_linux_amd64.tar.gz -C out sub2api
