@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	dbent "github.com/Wei-Shaw/sub2api/ent"
 	"github.com/Wei-Shaw/sub2api/ent/redeemcode"
@@ -403,7 +404,14 @@ func (s *AuthService) restoreOAuthInvitationWithoutRepository(ctx context.Contex
 		_, err = client.ExecContext(ctx, `UPDATE redeem_code_identities SET used_count = GREATEST(used_count - 1, 0), used_by = NULL WHERE code = $1 AND deleted_at IS NOT NULL`, code.Code)
 		return err
 	}
-	entity, err := client.RedeemCode.Query().Where(redeemcode.IDEQ(code.ID)).ForUpdate().Only(ctx)
+	entityQuery := client.RedeemCode.Query().Where(redeemcode.IDEQ(code.ID))
+	var entity *dbent.RedeemCode
+	var err error
+	if client.Driver().Dialect() == dialect.Postgres {
+		entity, err = entityQuery.ForUpdate().Only(ctx)
+	} else {
+		entity, err = entityQuery.Only(ctx)
+	}
 	if err != nil {
 		return err
 	}
@@ -555,7 +563,14 @@ func (s *AuthService) useOAuthRegistrationInvitation(ctx context.Context, invita
 		return tx.Commit()
 	}
 	client = dbent.TxFromContext(ctx).Client()
-	code, err := client.RedeemCode.Query().Where(redeemcode.IDEQ(invitationID)).ForUpdate().Only(ctx)
+	codeQuery := client.RedeemCode.Query().Where(redeemcode.IDEQ(invitationID))
+	var code *dbent.RedeemCode
+	var err error
+	if client.Driver().Dialect() == dialect.Postgres {
+		code, err = codeQuery.ForUpdate().Only(ctx)
+	} else {
+		code, err = codeQuery.Only(ctx)
+	}
 	if err != nil {
 		if dbent.IsNotFound(err) {
 			return ErrRedeemCodeNotFound

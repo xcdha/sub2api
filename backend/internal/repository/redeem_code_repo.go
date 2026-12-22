@@ -1069,7 +1069,18 @@ func (r *redeemCodeRepository) RestoreInvitationUse(ctx context.Context, redeemC
 }
 
 func (r *redeemCodeRepository) restoreInvitationUse(ctx context.Context, client *dbent.Client, redeemCodeID, userID int64) error {
-	code, err := client.RedeemCode.Query().Where(redeemcode.IDEQ(redeemCodeID)).ForUpdate().Only(ctx)
+	codeQuery := client.RedeemCode.Query().Where(redeemcode.IDEQ(redeemCodeID))
+	var (
+		code *dbent.RedeemCode
+		err  error
+	)
+	if client.Driver().Dialect() == dialect.Postgres {
+		code, err = codeQuery.ForUpdate().Only(ctx)
+	} else {
+		// SQLite has no row-lock syntax. The caller still runs inside the
+		// surrounding transaction, so use the portable query form for unit fixtures.
+		code, err = codeQuery.Only(ctx)
+	}
 	if err != nil {
 		if dbent.IsNotFound(err) {
 			return r.restoreDeletedInvitationUse(ctx, client, redeemCodeID, userID)
@@ -1079,11 +1090,17 @@ func (r *redeemCodeRepository) restoreInvitationUse(ctx context.Context, client 
 	if code.Type != service.RedeemTypeInvitation {
 		return nil
 	}
-	redemption, err := client.RedeemCodeRedemption.Query().Where(
+	redemptionQuery := client.RedeemCodeRedemption.Query().Where(
 		redeemcoderedemption.RedeemCodeIDEQ(redeemCodeID),
 		redeemcoderedemption.UserIDEQ(userID),
 		redeemcoderedemption.ReleasedAtIsNil(),
-	).Only(ctx)
+	)
+	var redemption *dbent.RedeemCodeRedemption
+	if client.Driver().Dialect() == dialect.Postgres {
+		redemption, err = redemptionQuery.ForUpdate().Only(ctx)
+	} else {
+		redemption, err = redemptionQuery.Only(ctx)
+	}
 	if err != nil {
 		if dbent.IsNotFound(err) {
 			return nil
@@ -1129,12 +1146,21 @@ func (r *redeemCodeRepository) restoreInvitationUse(ctx context.Context, client 
 }
 
 func (r *redeemCodeRepository) restoreDeletedInvitationUse(ctx context.Context, client *dbent.Client, redeemCodeID, userID int64) error {
-	redemption, err := client.RedeemCodeRedemption.Query().Where(
+	redemptionQuery := client.RedeemCodeRedemption.Query().Where(
 		redeemcoderedemption.RedeemCodeIDEQ(redeemCodeID),
 		redeemcoderedemption.UserIDEQ(userID),
 		redeemcoderedemption.TypeEQ(service.RedeemTypeInvitation),
 		redeemcoderedemption.ReleasedAtIsNil(),
-	).ForUpdate().First(ctx)
+	)
+	var (
+		redemption *dbent.RedeemCodeRedemption
+		err        error
+	)
+	if client.Driver().Dialect() == dialect.Postgres {
+		redemption, err = redemptionQuery.ForUpdate().First(ctx)
+	} else {
+		redemption, err = redemptionQuery.First(ctx)
+	}
 	if err != nil {
 		if dbent.IsNotFound(err) {
 			return nil
