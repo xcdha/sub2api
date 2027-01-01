@@ -356,3 +356,36 @@ func (h *PelicanHandler) AdminClearSelfTests(c *gin.Context) {
 	}
 	response.Success(c, gin.H{"deleted_self_tests": deletedTests, "deleted_works": deletedWorks})
 }
+
+func (h *PelicanHandler) AdminListCandyQuestions(c *gin.Context) {
+	items, err := h.svc.ListCandyQuestions(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+func (h *PelicanHandler) AdminCreateCandyQuestion(c *gin.Context) {
+	var req struct {
+		Question       string `json:"question"`
+		ExpectedAnswer string `json:"expected_answer"`
+	}
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	q, err := h.svc.CreateCandyQuestion(c.Request.Context(), req.Question, req.ExpectedAnswer)
+	if err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, q)
+}
+func (h *PelicanHandler) AdminDeleteCandyQuestion(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err := h.svc.DeleteCandyQuestion(c.Request.Context(), id); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"deleted": true})
+}

@@ -1028,9 +1028,6 @@ func (s *PelicanService) CreateCandyConfig(ctx context.Context, c PelicanCandyCo
 	}
 	c.Model = strings.TrimSpace(c.Model)
 	c.Question = strings.TrimSpace(c.Question)
-	if c.Question == "" {
-		c.Question = defaultCandyQuestion
-	}
 	c.ExpectedAnswer = strings.TrimSpace(c.ExpectedAnswer)
 	if c.ExpectedAnswer == "" {
 		c.ExpectedAnswer = "21"
@@ -1049,9 +1046,6 @@ func (s *PelicanService) CreateCandyConfig(ctx context.Context, c PelicanCandyCo
 func (s *PelicanService) UpdateCandyConfig(ctx context.Context, id int64, c PelicanCandyConfig) (*PelicanCandyConfig, error) {
 	c.Model = strings.TrimSpace(c.Model)
 	c.Question = strings.TrimSpace(c.Question)
-	if c.Question == "" {
-		c.Question = defaultCandyQuestion
-	}
 	c.ExpectedAnswer = strings.TrimSpace(c.ExpectedAnswer)
 	if c.ExpectedAnswer == "" {
 		c.ExpectedAnswer = "21"
@@ -1139,7 +1133,73 @@ func (s *PelicanService) runDueCandy(ctx context.Context) {
 	}
 }
 
+type PelicanCandyQuestion struct {
+	ID             int64     `json:"id"`
+	Question       string    `json:"question"`
+	ExpectedAnswer string    `json:"expected_answer"`
+	Enabled        bool      `json:"enabled"`
+	CreatedAt      time.Time `json:"created_at"`
+	UpdatedAt      time.Time `json:"updated_at"`
+}
+
+func (s *PelicanService) ListCandyQuestions(ctx context.Context) ([]PelicanCandyQuestion, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, question, expected_answer, enabled, created_at, updated_at FROM pelican_candy_questions ORDER BY id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]PelicanCandyQuestion, 0)
+	for rows.Next() {
+		var q PelicanCandyQuestion
+		if err := rows.Scan(&q.ID, &q.Question, &q.ExpectedAnswer, &q.Enabled, &q.CreatedAt, &q.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}
+
+func (s *PelicanService) CreateCandyQuestion(ctx context.Context, question, expected string) (*PelicanCandyQuestion, error) {
+	question = strings.TrimSpace(question)
+	expected = strings.TrimSpace(expected)
+	if question == "" {
+		return nil, errors.New("question is required")
+	}
+	if expected == "" {
+		expected = "21"
+	}
+	var q PelicanCandyQuestion
+	err := s.db.QueryRowContext(ctx, `INSERT INTO pelican_candy_questions (question, expected_answer) VALUES ($1,$2) RETURNING id, question, expected_answer, enabled, created_at, updated_at`, question, expected).
+		Scan(&q.ID, &q.Question, &q.ExpectedAnswer, &q.Enabled, &q.CreatedAt, &q.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &q, nil
+}
+
+func (s *PelicanService) DeleteCandyQuestion(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM pelican_candy_questions WHERE id=$1`, id)
+	return err
+}
+
+func (s *PelicanService) randomCandyQuestion(ctx context.Context) (string, string, error) {
+	var q, exp string
+	err := s.db.QueryRowContext(ctx, `SELECT question, expected_answer FROM pelican_candy_questions WHERE enabled=TRUE ORDER BY RANDOM() LIMIT 1`).Scan(&q, &exp)
+	return q, exp, err
+}
+
 func (s *PelicanService) runCandy(ctx context.Context, c *PelicanCandyConfig) (*PelicanCandyResult, error) {
+	if strings.TrimSpace(c.Question) == "" {
+		if q, exp, err := s.randomCandyQuestion(ctx); err == nil {
+			c.Question = q
+			c.ExpectedAnswer = exp
+		} else {
+			c.Question = defaultCandyQuestion
+			if strings.TrimSpace(c.ExpectedAnswer) == "" {
+				c.ExpectedAnswer = "21"
+			}
+		}
+	}
 	result := PelicanCandyResult{ConfigID: &c.ID, GroupID: c.GroupID, GroupName: c.GroupName, Model: c.Model, ReasoningEffort: c.ReasoningEffort, Question: c.Question}
 	accounts, err := s.accountRepo.ListSchedulableByGroupID(ctx, c.GroupID)
 	if err != nil || len(accounts) == 0 {

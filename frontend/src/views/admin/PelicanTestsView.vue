@@ -159,7 +159,7 @@
             </label>
             <label class="pelican-field md:col-span-2">
               <span>糖果题</span>
-              <input v-model="candyForm.question" class="input" placeholder="只回答数字：21 加 0 等于多少？" />
+              <input v-model="candyForm.question" class="input" placeholder="留空 = 从糖果题库随机抽取" />
             </label>
             <label class="pelican-field">
               <span>期望答案</span>
@@ -197,6 +197,31 @@
             </div>
           </div>
           <p v-else class="text-center text-xs text-gray-500">还没有糖果测试配置。</p>
+
+          <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <div>
+                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">糖果题库</h3>
+                <p class="text-xs text-gray-500">配置的糖果题留空时，每轮会从这里随机抽一题，所有种子测试共用同一题库。</p>
+              </div>
+              <span class="pelican-badge">{{ candyQuestions.length }} 道题</span>
+            </div>
+            <div class="grid gap-3 lg:grid-cols-[1fr_160px_auto]">
+              <input v-model="newCandyQuestion.question" class="input text-xs" placeholder="例如：只回答数字：21 加 0 等于多少？" />
+              <input v-model="newCandyQuestion.expected_answer" class="input text-xs" placeholder="期望答案，如 21" />
+              <button type="button" class="btn btn-primary btn-sm" :disabled="addingCandyQuestion" @click="addCandyQuestion">
+                {{ addingCandyQuestion ? '添加中…' : '添加糖果题' }}
+              </button>
+            </div>
+            <div v-if="candyQuestions.length" class="mt-3 divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
+              <div v-for="q in candyQuestions" :key="q.id" class="flex items-center justify-between gap-3 px-3 py-2">
+                <span class="min-w-0 flex-1 text-xs text-gray-700 dark:text-gray-200">{{ q.question }}</span>
+                <span class="pelican-badge">答案 {{ q.expected_answer }}</span>
+                <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeCandyQuestion(q)">删除</button>
+              </div>
+            </div>
+            <p v-else class="mt-2 text-xs text-gray-500">题库为空时使用默认糖果题。</p>
+          </div>
         </div>
       </section>
 
@@ -313,7 +338,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import adminAPI from '@/api/admin'
-import { pelicanAdminAPI, type PelicanCandyConfig, type PelicanCandyResult, type PelicanPlan, type PelicanQuestion, type PelicanSettings, type PelicanWork } from '@/api/pelican'
+import { pelicanAdminAPI, type PelicanCandyConfig, type PelicanCandyQuestion, type PelicanCandyResult, type PelicanPlan, type PelicanQuestion, type PelicanSettings, type PelicanWork } from '@/api/pelican'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -324,7 +349,10 @@ const newQuestion = reactive({ prompt: '', criteria: '' })
 const addingQuestion = ref(false)
 const candyConfigs = ref<PelicanCandyConfig[]>([])
 const candyResults = ref<PelicanCandyResult[]>([])
+const candyQuestions = ref<PelicanCandyQuestion[]>([])
+const newCandyQuestion = reactive({ question: '', expected_answer: '21' })
 const addingCandy = ref(false)
+const addingCandyQuestion = ref(false)
 const clearingSelfTests = ref(false)
 const runningCandyId = ref<number | null>(null)
 const candyForm = reactive({
@@ -332,7 +360,7 @@ const candyForm = reactive({
   group_name: '',
   model: '',
   reasoning_effort: '',
-  question: '只回答数字：21 加 0 等于多少？',
+  question: '',
   expected_answer: '21',
   enabled: true,
   interval_minutes: 60,
@@ -360,7 +388,7 @@ const form = reactive({
 
 async function loadAll() {
   try {
-    const [cfg, planList, workList, groupList, questionList, candyList, candyResultList] = await Promise.all([
+    const [cfg, planList, workList, groupList, questionList, candyList, candyResultList, candyQuestionsList] = await Promise.all([
       pelicanAdminAPI.getSettings(),
       pelicanAdminAPI.listPlans(),
       pelicanAdminAPI.listWorks(100),
@@ -368,6 +396,7 @@ async function loadAll() {
       pelicanAdminAPI.listQuestions().catch(() => []),
       pelicanAdminAPI.listCandyConfigs().catch(() => []),
       pelicanAdminAPI.listCandyResults(200).catch(() => []),
+      pelicanAdminAPI.listCandyQuestions().catch(() => []),
     ])
     Object.assign(settings, cfg)
     plans.value = planList
@@ -375,6 +404,7 @@ async function loadAll() {
     questions.value = questionList
     candyConfigs.value = candyList
     candyResults.value = candyResultList
+    candyQuestions.value = candyQuestionsList
     groups.value = (groupList || []).map((g: any) => ({ id: g.id, name: g.name, platform: g.platform }))
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '加载鹈鹕测智配置失败'))
@@ -495,6 +525,32 @@ async function removeWork(work: PelicanWork) {
 function syncCandyGroupName() {
   const g = groups.value.find((item) => item.id === Number(candyForm.group_id))
   candyForm.group_name = g?.name || ''
+}
+async function addCandyQuestion() {
+  if (!newCandyQuestion.question.trim()) {
+    appStore.showError('请填写糖果题')
+    return
+  }
+  addingCandyQuestion.value = true
+  try {
+    const q = await pelicanAdminAPI.createCandyQuestion(newCandyQuestion.question.trim(), newCandyQuestion.expected_answer.trim() || '21')
+    candyQuestions.value.unshift(q)
+    newCandyQuestion.question = ''
+    appStore.showSuccess('糖果题已添加')
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '添加糖果题失败'))
+  } finally {
+    addingCandyQuestion.value = false
+  }
+}
+async function removeCandyQuestion(q: PelicanCandyQuestion) {
+  if (!window.confirm('从糖果题库删除这道题？')) return
+  try {
+    await pelicanAdminAPI.deleteCandyQuestion(q.id)
+    candyQuestions.value = candyQuestions.value.filter((item) => item.id !== q.id)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '删除失败'))
+  }
 }
 async function addCandyConfig() {
   if (!candyForm.group_id) {

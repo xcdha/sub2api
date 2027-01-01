@@ -103,6 +103,15 @@ export interface PelicanCandyResult {
   created_at: string
 }
 
+export interface PelicanCandyQuestion {
+  id: number
+  question: string
+  expected_answer: string
+  enabled: boolean
+  created_at: string
+  updated_at: string
+}
+
 export interface PelicanShowcaseResponse {
   enabled: boolean
   works: PelicanWork[]
@@ -182,6 +191,17 @@ export const pelicanAdminAPI = {
   async clearSelfTests(): Promise<{ deleted_self_tests: number; deleted_works: number }> {
     const { data } = await apiClient.delete('/admin/pelican-tests/self-tests')
     return data
+  },
+  async listCandyQuestions(): Promise<PelicanCandyQuestion[]> {
+    const { data } = await apiClient.get('/admin/pelican-tests/candy/questions')
+    return data
+  },
+  async createCandyQuestion(question: string, expected_answer: string): Promise<PelicanCandyQuestion> {
+    const { data } = await apiClient.post('/admin/pelican-tests/candy/questions', { question, expected_answer })
+    return data
+  },
+  async deleteCandyQuestion(id: number): Promise<void> {
+    await apiClient.delete(`/admin/pelican-tests/candy/questions/${id}`)
   }
 }
 

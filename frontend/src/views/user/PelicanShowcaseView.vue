@@ -62,6 +62,8 @@
       <div v-else class="pelican-grid">
         <article v-for="work in filteredWorks" :key="work.id" class="pelican-card">
           <button type="button" class="pelican-preview" :title="'查看大图'" @click="openPreview(work)">
+            <span class="pelican-test-label">鹈鹕测试</span>
+            <span class="pelican-preview-hint">点击查看大图</span>
             <iframe
               :srcdoc="work.content"
               sandbox="allow-scripts"
@@ -83,13 +85,18 @@
             </div>
             <div class="pelican-candy">
               <div class="flex items-center justify-between gap-2">
-                <span class="pelican-candy-title">糖果测试 · 降智检测</span>
+                <span class="pelican-candy-title"><Icon name="shield" size="xs" class="h-3 w-3" />糖果测试 · 降智检测</span>
                 <span class="pelican-candy-status" :class="candyLatest(work)?.verdict || 'unknown'">{{ candyLabel(work) }}</span>
               </div>
               <div v-if="candyHistory(work).length" class="pelican-candy-bars">
                 <i v-for="(item, idx) in candyHistory(work)" :key="idx" :class="item.verdict" :title="candyTitle(item)"></i>
               </div>
               <p v-else class="mt-1.5 text-[10px] text-gray-400">该分组暂未运行糖果测试</p>
+              <div class="pelican-candy-legend">
+                <span><i class="correct"></i>正常</span>
+                <span><i class="incorrect"></i>答案异常</span>
+                <span><i class="error"></i>检测失败</span>
+              </div>
             </div>
           </div>
         </article>
@@ -381,7 +388,10 @@ onBeforeUnmount(stopPolling)
 .pelican-card { overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
 .pelican-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(39,76,90,.13); }
 :global(html.dark .pelican-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
-.pelican-preview { display: block; width: 100%; height: clamp(300px, 32vw, 380px); cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
+.pelican-preview { position: relative; display: block; width: 100%; height: clamp(300px, 32vw, 380px); cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
+.pelican-test-label { position: absolute; left: 12px; top: 12px; z-index: 2; border-radius: 999px; background: rgba(15,23,42,.72); padding: 4px 9px; color: #fff; font-size: 10px; font-weight: 700; backdrop-filter: blur(6px); }
+.pelican-preview-hint { position: absolute; right: 12px; bottom: 12px; z-index: 2; border-radius: 999px; background: rgba(15,23,42,.62); padding: 3px 8px; color: #fff; font-size: 9px; opacity: 0; transition: opacity .2s; }
+.pelican-preview:hover .pelican-preview-hint { opacity: 1; }
 :global(html.dark .pelican-preview) { border-color: rgba(148,163,184,.12); background: #fff; }
 .pelican-preview iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
 .pelican-card-body { padding: 14px 16px 16px; }
@@ -407,9 +417,15 @@ onBeforeUnmount(stopPolling)
 :global(html.dark .pelican-input) { border-color: rgba(148,163,184,.18); background: rgba(255,255,255,.04); color: #f8fafc; }
 .pelican-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #475569; }
 :global(html.dark .pelican-field) { color: #cbd5e1; }
-.pelican-candy { margin-top: 10px; border-top: 1px solid #eef2f4; padding-top: 9px; }
-:global(html.dark .pelican-candy) { border-color: rgba(148,163,184,.12); }
-.pelican-candy-title { color: #64748b; font-size: 10px; font-weight: 600; }
+.pelican-candy { margin-top: 12px; border-radius: 14px; border: 1px solid #e3ecef; background: linear-gradient(155deg, #f8fbfc, #f2f8f8); padding: 10px 11px; }
+:global(html.dark .pelican-candy) { border-color: rgba(148,163,184,.16); background: linear-gradient(155deg, rgba(30,41,59,.7), rgba(15,23,42,.55)); }
+.pelican-candy-title { display: inline-flex; align-items: center; gap: 4px; color: #64748b; font-size: 10px; font-weight: 700; }
+.pelican-candy-legend { display: flex; gap: 8px; margin-top: 7px; color: #94a3b8; font-size: 9px; }
+.pelican-candy-legend span { display: inline-flex; align-items: center; gap: 3px; }
+.pelican-candy-legend i { width: 5px; height: 5px; border-radius: 999px; background: #cbd5e1; }
+.pelican-candy-legend i.correct { background: #20bc7b; }
+.pelican-candy-legend i.incorrect { background: #f5a323; }
+.pelican-candy-legend i.error { background: #eb4c54; }
 .pelican-candy-status { border-radius: 999px; padding: 2px 7px; font-size: 10px; font-weight: 700; }
 .pelican-candy-status.correct { background: #dff7ea; color: #158557; }
 .pelican-candy-status.incorrect { background: #fff0bd; color: #b35b12; }
