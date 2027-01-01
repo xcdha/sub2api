@@ -1,10 +1,10 @@
 <template>
   <section
-    class="overflow-hidden rounded-2xl border bg-white shadow-card dark:bg-dark-800/50"
+    class="plaza-group-card overflow-hidden border"
     :class="[platformBorderStrongClass(group.platform)]"
   >
     <!-- 分组头部:名称/平台/倍率徽章/专属/订阅徽章 + 描述 -->
-    <header class="border-b border-gray-100 px-5 py-4 dark:border-dark-700/60">
+    <header class="plaza-group-head px-5 py-4">
       <div class="flex flex-wrap items-center gap-2">
         <GroupBadge
           :name="group.name"
@@ -121,3 +121,23 @@ const longContextNote = computed(() => {
   return hasOfficialLadder ? t('modelPlaza.detail.longContextDisabledNote') : ''
 })
 </script>
+
+<style scoped>
+.plaza-group-card {
+  border-radius: 24px;
+  background: var(--plaza-card-bg, linear-gradient(155deg, rgba(255, 255, 255, .90), rgba(248, 250, 252, .74)));
+  box-shadow: var(--plaza-card-shadow, 0 20px 54px rgba(15, 23, 42, .06));
+  backdrop-filter: blur(16px);
+  transition: background .25s ease, box-shadow .25s ease;
+}
+.plaza-group-card:hover {
+  box-shadow: 0 24px 60px rgba(15, 23, 42, .09), inset 0 1px 0 rgba(255, 255, 255, .9);
+}
+:global(html.dark .plaza-group-card:hover) {
+  box-shadow: 0 24px 70px rgba(0, 0, 0, .35), inset 0 1px 0 rgba(255, 255, 255, .06);
+}
+.plaza-group-head {
+  border-bottom: 1px solid var(--plaza-border, rgba(15, 23, 42, .10));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--plaza-p500, rgb(var(--c-primary-500, 20 184 166))) 5%, transparent), transparent);
+}
+</style>

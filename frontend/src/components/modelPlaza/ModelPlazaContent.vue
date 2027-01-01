@@ -1,22 +1,27 @@
 <template>
-  <div class="space-y-5">
+  <div class="plaza-content space-y-5">
     <!-- 页头(独立形态下展示标题;后台形态 AppHeader 已有页面标题) -->
     <div v-if="!embedded">
-      <h1 class="text-2xl font-bold tracking-tight text-gray-900 dark:text-white sm:text-3xl">{{ t('modelPlaza.title') }}</h1>
-      <p class="mt-1.5 text-sm text-gray-500 dark:text-dark-400">{{ t('modelPlaza.description') }}</p>
+      <div class="plaza-header">
+        <div>
+          <span class="plaza-kicker">MODEL CATALOG</span>
+          <h1 class="plaza-title">{{ t('modelPlaza.title') }}</h1>
+          <p class="plaza-subtitle">{{ t('modelPlaza.description') }}</p>
+        </div>
+      </div>
     </div>
 
     <!-- 全局价格说明(管理员配置,Markdown) -->
     <div
       v-if="descriptionHtml"
-      class="plaza-description rounded-2xl border border-gray-100 bg-white px-5 py-4 text-sm shadow-card dark:border-dark-700/50 dark:bg-dark-800/50"
+      class="plaza-description"
       v-html="descriptionHtml"
     ></div>
 
     <!-- 未登录提示 -->
     <p
       v-if="!isAuthenticated"
-      class="flex items-center gap-1.5 text-xs text-gray-400 dark:text-dark-500"
+      class="plaza-anon-hint flex items-center gap-1.5 text-xs"
     >
       <Icon name="infoCircle" size="xs" class="h-3.5 w-3.5" />
       {{ t('modelPlaza.anonymousHint') }}
@@ -54,7 +59,7 @@
       </div>
       <div
         v-else
-        class="rounded-2xl border border-dashed border-gray-300 px-5 py-12 text-center text-sm text-gray-500 dark:border-dark-600 dark:text-dark-400"
+        class="plaza-empty"
       >
         {{ searchActive ? t('modelPlaza.noSearchResult') : t('modelPlaza.empty') }}
       </div>
@@ -154,42 +159,74 @@ const filteredGroups = computed(() => {
 </script>
 
 <style scoped>
+.plaza-content {
+  --plaza-p300: rgb(var(--c-primary-300, 94 234 212));
+  --plaza-p400: rgb(var(--c-primary-400, 45 212 191));
+  --plaza-p500: rgb(var(--c-primary-500, 20 184 166));
+  --plaza-p600: rgb(var(--c-primary-600, 13 148 136));
+  --plaza-text: #0b1220;
+  --plaza-strong: #0f172a;
+  --plaza-muted: #64748b;
+  --plaza-border: rgba(15, 23, 42, .10);
+  --plaza-card-bg: linear-gradient(155deg, rgba(255, 255, 255, .90), rgba(248, 250, 252, .74));
+  --plaza-card-shadow: 0 20px 54px rgba(15, 23, 42, .06), inset 0 1px 0 rgba(255, 255, 255, .9);
+  --plaza-desc-bg: linear-gradient(155deg, rgba(255, 255, 255, .88), rgba(248, 250, 252, .70));
+  --plaza-title-gradient: linear-gradient(100deg, rgb(var(--c-primary-700, 15 118 110)) 0%, rgb(var(--c-primary-600, 13 148 136)) 52%, rgb(var(--c-primary-500, 20 184 166)) 100%);
+  --plaza-chip-bg: rgba(15, 23, 42, .04);
+  --plaza-chip-border: rgba(15, 23, 42, .08);
+  color: var(--plaza-text);
+}
+:global(html.dark .plaza-content) {
+  --plaza-text: #f8fafc;
+  --plaza-strong: #f8fafc;
+  --plaza-muted: #94a3b8;
+  --plaza-border: rgba(148, 163, 184, .14);
+  --plaza-card-bg: linear-gradient(155deg, rgba(15, 23, 42, .74), rgba(8, 13, 26, .60));
+  --plaza-card-shadow: inset 0 1px 0 rgba(255, 255, 255, .045);
+  --plaza-desc-bg: linear-gradient(155deg, rgba(15, 23, 42, .70), rgba(8, 13, 26, .56));
+  --plaza-title-gradient: linear-gradient(100deg, var(--plaza-p300) 0%, var(--plaza-p400) 48%, var(--plaza-p500) 100%);
+  --plaza-chip-bg: rgba(255, 255, 255, .04);
+  --plaza-chip-border: rgba(255, 255, 255, .08);
+}
+.plaza-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding: 4px 2px 2px; }
+.plaza-kicker { display: inline-flex; align-items: center; gap: 7px; font-size: 10px; font-weight: 700; letter-spacing: .18em; color: var(--plaza-p600); }
+:global(html.dark .plaza-kicker) { color: var(--plaza-p300); }
+.plaza-title { margin-top: 8px; font-size: clamp(1.75rem, 3vw, 2.4rem); line-height: 1.1; font-weight: 800; letter-spacing: -.04em; width: fit-content; background: var(--plaza-title-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.plaza-subtitle { margin-top: 8px; max-width: 720px; font-size: 13px; line-height: 1.7; color: var(--plaza-muted); }
+.plaza-desc { line-height: 1.7; }
+
 .plaza-description {
+  position: relative;
+  overflow: hidden;
+  border-radius: 22px;
+  border: 1px solid var(--plaza-border);
+  background: var(--plaza-desc-bg);
+  box-shadow: var(--plaza-card-shadow);
+  backdrop-filter: blur(16px);
+  padding: 18px 20px;
+  font-size: 13px;
   line-height: 1.7;
+  color: var(--plaza-muted);
   overflow-wrap: anywhere;
 }
-
+.plaza-description::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(circle at 100% 0%, color-mix(in srgb, var(--plaza-p500) 10%, transparent), transparent 42%);
+}
 .plaza-description :deep(h1),
 .plaza-description :deep(h2),
-.plaza-description :deep(h3) {
-  @apply mb-2 mt-3 font-semibold text-gray-900 first:mt-0 dark:text-white;
-}
-
-.plaza-description :deep(p) {
-  @apply mb-2 text-gray-700 last:mb-0 dark:text-dark-200;
-}
-
-.plaza-description :deep(a) {
-  @apply text-primary-600 underline underline-offset-4 hover:text-primary-700 dark:text-primary-300;
-}
-
-.plaza-description :deep(ul) {
-  @apply mb-2 list-disc pl-5;
-}
-
-.plaza-description :deep(ol) {
-  @apply mb-2 list-decimal pl-5;
-}
-
-.plaza-description :deep(li) {
-  @apply mb-0.5 text-gray-700 dark:text-dark-200;
-}
-
-.plaza-description :deep(code) {
-  @apply rounded bg-gray-100 px-1.5 py-0.5 font-mono text-xs dark:bg-dark-800;
-}
-
-.plaza-description :deep(blockquote) {
-  @apply my-2 border-l-4 border-gray-300 pl-3 text-gray-600 dark:border-dark-600 dark:text-dark-300;
-}
+.plaza-description :deep(h3) { @apply mb-2 mt-3 font-semibold first:mt-0; color: var(--plaza-strong); }
+.plaza-description :deep(p) { @apply mb-2 last:mb-0; color: var(--plaza-muted); }
+.plaza-description :deep(a) { color: var(--plaza-p600); text-decoration: underline; text-underline-offset: 4px; }
+:global(html.dark .plaza-description) :deep(a) { color: var(--plaza-p300); }
+.plaza-description :deep(ul) { @apply mb-2 list-disc pl-5; }
+.plaza-description :deep(ol) { @apply mb-2 list-decimal pl-5; }
+.plaza-description :deep(li) { @apply mb-0.5; color: var(--plaza-muted); }
+.plaza-description :deep(code) { border-radius: 6px; background: var(--plaza-chip-bg); padding: 2px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--plaza-strong); }
+.plaza-description :deep(blockquote) { margin: 8px 0; border-left: 3px solid color-mix(in srgb, var(--plaza-p500) 42%, transparent); padding-left: 12px; color: var(--plaza-muted); }
+.plaza-anon-hint { color: var(--plaza-muted); }
+.plaza-empty { border-radius: 22px; border: 1px dashed var(--plaza-border); background: var(--plaza-card-bg); padding: 48px 20px; text-align: center; font-size: 13px; color: var(--plaza-muted); }
 </style>

@@ -1,38 +1,35 @@
 <template>
-  <header
-    class="glass sticky top-0 z-30 border-b border-gray-200/50 dark:border-dark-700/50"
-  >
-    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
+  <header class="plaza-nav sticky top-0 z-30">
+    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
       <!-- 左:站点 logo + 名称 -->
-      <div class="flex min-w-0 items-center gap-3">
+      <RouterLink to="/home" class="flex min-w-0 items-center gap-3">
         <template v-if="settings">
-          <span
-            class="flex h-9 w-9 flex-shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white shadow-sm ring-1 ring-gray-200 dark:bg-dark-800 dark:ring-dark-700"
-          >
+          <span class="plaza-logo-wrap">
             <img :src="siteLogo || '/logo.svg'" alt="Logo" class="h-full w-full object-contain" />
           </span>
-          <span class="truncate text-base font-semibold text-gray-950 dark:text-white">
-            {{ siteName }}
+          <span class="min-w-0">
+            <span class="plaza-brand-name block truncate text-sm font-semibold tracking-wide sm:text-base">{{ siteName }}</span>
+            <span class="plaza-brand-sub hidden text-[10px] uppercase tracking-[0.28em] sm:block">AI GATEWAY</span>
           </span>
         </template>
         <template v-else>
           <span class="h-9 w-9 flex-shrink-0 animate-pulse rounded-xl bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
           <span class="h-5 w-28 animate-pulse rounded bg-gray-200 dark:bg-dark-700" aria-hidden="true"></span>
         </template>
-      </div>
+      </RouterLink>
 
       <!-- 右:登录 / 回到后台 -->
       <RouterLink
         v-if="isAuthenticated"
         :to="backTarget"
-        class="inline-flex flex-shrink-0 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-primary-500 to-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-primary-500/25 transition-all duration-200 hover:from-primary-600 hover:to-primary-700 hover:shadow-lg hover:shadow-primary-500/30 active:scale-[0.98] dark:shadow-primary-500/20"
+        class="plaza-action-btn"
       >
         {{ t('modelPlaza.nav.backToDashboard') }}
       </RouterLink>
       <RouterLink
         v-else
         :to="{ path: '/login', query: { redirect: '/model-plaza' } }"
-        class="inline-flex flex-shrink-0 items-center justify-center rounded-xl bg-gradient-to-r from-primary-500 to-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-md shadow-primary-500/25 transition-all duration-200 hover:from-primary-600 hover:to-primary-700 hover:shadow-lg hover:shadow-primary-500/30 active:scale-[0.98] dark:shadow-primary-500/20"
+        class="plaza-action-btn"
       >
         {{ t('modelPlaza.nav.login') }}
       </RouterLink>
@@ -59,3 +56,53 @@ const siteLogo = computed(() =>
 const isAuthenticated = computed(() => authStore.isAuthenticated)
 const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/dashboard'))
 </script>
+
+<style scoped>
+.plaza-nav {
+  border-bottom: 1px solid rgba(15, 23, 42, .08);
+  background: rgba(255, 255, 255, .62);
+  color: #0f172a;
+  backdrop-filter: blur(18px);
+  transition: background-color .25s ease, border-color .25s ease;
+}
+:global(html.dark .plaza-nav) {
+  border-bottom-color: rgba(148, 163, 184, .14);
+  background: rgba(6, 9, 19, .62);
+  color: #f8fafc;
+}
+.plaza-logo-wrap {
+  display: flex;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 28%, transparent);
+  background: color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 9%, transparent);
+  box-shadow: 0 0 26px color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 16%, transparent);
+  padding: 5px;
+}
+.plaza-brand-name { color: inherit; }
+.plaza-brand-sub { color: rgb(var(--c-primary-700, 15 118 110)); opacity: .65; }
+:global(html.dark .plaza-brand-sub) { color: rgb(var(--c-primary-200, 153 246 228)); }
+.plaza-action-btn {
+  display: inline-flex;
+  height: 36px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgb(var(--c-primary-400, 45 212 191)), rgb(var(--c-primary-600, 13 148 136)));
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #fff;
+  box-shadow: 0 10px 26px color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 26%, transparent);
+  transition: transform .2s ease, box-shadow .2s ease;
+}
+.plaza-action-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 34%, transparent);
+}
+</style>
