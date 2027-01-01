@@ -1,6 +1,6 @@
 <template>
-  <header class="plaza-nav sticky top-0 z-30">
-    <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-3.5 sm:px-6 lg:px-8">
+  <header class="plaza-nav relative z-30">
+    <nav class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-5 py-5 sm:px-8">
       <!-- 左:站点 logo + 名称 -->
       <RouterLink to="/home" class="flex min-w-0 items-center gap-3">
         <template v-if="settings">
@@ -18,28 +18,42 @@
         </template>
       </RouterLink>
 
-      <!-- 右:登录 / 回到后台 -->
-      <RouterLink
-        v-if="isAuthenticated"
-        :to="backTarget"
-        class="plaza-action-btn"
-      >
-        {{ t('modelPlaza.nav.backToDashboard') }}
-      </RouterLink>
-      <RouterLink
-        v-else
-        :to="{ path: '/login', query: { redirect: '/model-plaza' } }"
-        class="plaza-action-btn"
-      >
-        {{ t('modelPlaza.nav.login') }}
-      </RouterLink>
-    </div>
+      <div class="flex shrink-0 items-center gap-1.5 sm:gap-2.5">
+        <LocaleSwitcher />
+        <button
+          type="button"
+          class="plaza-icon-btn"
+          :title="isDark ? t('home.switchToLight') : t('home.switchToDark')"
+          @click="toggleTheme"
+        >
+          <Icon v-if="isDark" name="sun" size="sm" />
+          <Icon v-else name="moon" size="sm" />
+        </button>
+        <RouterLink
+          v-if="isAuthenticated"
+          :to="backTarget"
+          class="plaza-action-btn"
+        >
+          {{ t('modelPlaza.nav.backToDashboard') }}
+        </RouterLink>
+        <RouterLink
+          v-else
+          :to="{ path: '/login', query: { redirect: '/model-plaza' } }"
+          class="plaza-action-btn"
+        >
+          {{ t('modelPlaza.nav.login') }}
+        </RouterLink>
+      </div>
+    </nav>
   </header>
 </template>
 
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
+import LocaleSwitcher from '@/components/common/LocaleSwitcher.vue'
+import Icon from '@/components/icons/Icon.vue'
+import { useSiteColorMode } from '@/composables/useSiteTheme'
 import { sanitizeUrl } from '@/utils/url'
 import { useAppStore } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
@@ -47,6 +61,7 @@ import { useAuthStore } from '@/stores/auth'
 const { t } = useI18n()
 const appStore = useAppStore()
 const authStore = useAuthStore()
+const { isDark, toggle: toggleTheme } = useSiteColorMode()
 
 const settings = computed(() => appStore.cachedPublicSettings)
 const siteName = computed(() => settings.value?.site_name || 'Sub2API')
@@ -59,16 +74,26 @@ const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/da
 
 <style scoped>
 .plaza-nav {
-  border-bottom: 1px solid rgba(15, 23, 42, .08);
-  background: rgba(255, 255, 255, .62);
-  color: #0f172a;
-  backdrop-filter: blur(18px);
-  transition: background-color .25s ease, border-color .25s ease;
+  --plaza-p200: rgb(var(--c-primary-200, 153 246 228));
+  --plaza-p300: rgb(var(--c-primary-300, 94 234 212));
+  --plaza-p400: rgb(var(--c-primary-400, 45 212 191));
+  --plaza-p500: rgb(var(--c-primary-500, 20 184 166));
+  --plaza-p600: rgb(var(--c-primary-600, 13 148 136));
+  --plaza-border: rgba(15, 23, 42, .10);
+  --plaza-surface: rgba(255, 255, 255, .78);
+  --plaza-muted: #64748b;
+  --plaza-strong: #0f172a;
+  --plaza-cta-bg: linear-gradient(135deg, #0f172a, #1e293b);
+  --plaza-cta-text: #ffffff;
+  color: var(--plaza-strong);
 }
 :global(html.dark .plaza-nav) {
-  border-bottom-color: rgba(148, 163, 184, .14);
-  background: rgba(6, 9, 19, .62);
-  color: #f8fafc;
+  --plaza-border: rgba(148, 163, 184, .16);
+  --plaza-surface: rgba(255, 255, 255, .035);
+  --plaza-muted: #94a3b8;
+  --plaza-strong: #f8fafc;
+  --plaza-cta-bg: linear-gradient(135deg, #e2e8f0, #ffffff);
+  --plaza-cta-text: #0f172a;
 }
 .plaza-logo-wrap {
   display: flex;
@@ -78,14 +103,31 @@ const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/da
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  border: 1px solid color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 28%, transparent);
-  background: color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 9%, transparent);
-  box-shadow: 0 0 26px color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--plaza-p500) 28%, transparent);
+  background: color-mix(in srgb, var(--plaza-p500) 9%, transparent);
+  box-shadow: 0 0 26px color-mix(in srgb, var(--plaza-p500) 16%, transparent);
   padding: 5px;
 }
-.plaza-brand-name { color: inherit; }
-.plaza-brand-sub { color: rgb(var(--c-primary-700, 15 118 110)); opacity: .65; }
-:global(html.dark .plaza-brand-sub) { color: rgb(var(--c-primary-200, 153 246 228)); }
+.plaza-brand-name { color: var(--plaza-strong); }
+.plaza-brand-sub { color: var(--plaza-p600); opacity: .65; }
+:global(html.dark .plaza-brand-sub) { color: var(--plaza-p200); }
+.plaza-icon-btn {
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--plaza-border);
+  background: var(--plaza-surface);
+  color: var(--plaza-muted);
+  transition: .2s;
+}
+.plaza-icon-btn:hover {
+  color: var(--plaza-strong);
+  border-color: color-mix(in srgb, var(--plaza-p500) 36%, transparent);
+  background: color-mix(in srgb, var(--plaza-p500) 9%, transparent);
+}
 .plaza-action-btn {
   display: inline-flex;
   height: 36px;
@@ -93,16 +135,15 @@ const backTarget = computed(() => (authStore.isAdmin ? '/admin/dashboard' : '/da
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgb(var(--c-primary-400, 45 212 191)), rgb(var(--c-primary-600, 13 148 136)));
-  padding: 0 16px;
+  background: var(--plaza-cta-bg);
+  padding: 0 14px;
   font-size: 12px;
   font-weight: 700;
-  color: #fff;
-  box-shadow: 0 10px 26px color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 26%, transparent);
-  transition: transform .2s ease, box-shadow .2s ease;
+  color: var(--plaza-cta-text);
+  transition: .2s;
 }
 .plaza-action-btn:hover {
   transform: translateY(-1px);
-  box-shadow: 0 14px 32px color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 34%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--plaza-p500) 18%, transparent);
 }
 </style>
