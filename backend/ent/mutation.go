@@ -22096,6 +22096,9 @@ type GroupMutation struct {
 	peak_end                                *string
 	peak_rate_multiplier                    *float64
 	addpeak_rate_multiplier                 *float64
+	content_safety_fee_enabled              *bool
+	content_safety_fee                      *float64
+	addcontent_safety_fee                   *float64
 	is_exclusive                            *bool
 	status                                  *string
 	duplicate_operation_id                  *string
@@ -22766,6 +22769,98 @@ func (m *GroupMutation) AddedPeakRateMultiplier() (r float64, exists bool) {
 func (m *GroupMutation) ResetPeakRateMultiplier() {
 	m.peak_rate_multiplier = nil
 	m.addpeak_rate_multiplier = nil
+}
+
+// SetContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field.
+func (m *GroupMutation) SetContentSafetyFeeEnabled(b bool) {
+	m.content_safety_fee_enabled = &b
+}
+
+// ContentSafetyFeeEnabled returns the value of the "content_safety_fee_enabled" field in the mutation.
+func (m *GroupMutation) ContentSafetyFeeEnabled() (r bool, exists bool) {
+	v := m.content_safety_fee_enabled
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContentSafetyFeeEnabled returns the old "content_safety_fee_enabled" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldContentSafetyFeeEnabled(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContentSafetyFeeEnabled is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContentSafetyFeeEnabled requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContentSafetyFeeEnabled: %w", err)
+	}
+	return oldValue.ContentSafetyFeeEnabled, nil
+}
+
+// ResetContentSafetyFeeEnabled resets all changes to the "content_safety_fee_enabled" field.
+func (m *GroupMutation) ResetContentSafetyFeeEnabled() {
+	m.content_safety_fee_enabled = nil
+}
+
+// SetContentSafetyFee sets the "content_safety_fee" field.
+func (m *GroupMutation) SetContentSafetyFee(f float64) {
+	m.content_safety_fee = &f
+	m.addcontent_safety_fee = nil
+}
+
+// ContentSafetyFee returns the value of the "content_safety_fee" field in the mutation.
+func (m *GroupMutation) ContentSafetyFee() (r float64, exists bool) {
+	v := m.content_safety_fee
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContentSafetyFee returns the old "content_safety_fee" field's value of the Group entity.
+// If the Group object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *GroupMutation) OldContentSafetyFee(ctx context.Context) (v float64, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContentSafetyFee is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContentSafetyFee requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContentSafetyFee: %w", err)
+	}
+	return oldValue.ContentSafetyFee, nil
+}
+
+// AddContentSafetyFee adds f to the "content_safety_fee" field.
+func (m *GroupMutation) AddContentSafetyFee(f float64) {
+	if m.addcontent_safety_fee != nil {
+		*m.addcontent_safety_fee += f
+	} else {
+		m.addcontent_safety_fee = &f
+	}
+}
+
+// AddedContentSafetyFee returns the value that was added to the "content_safety_fee" field in this mutation.
+func (m *GroupMutation) AddedContentSafetyFee() (r float64, exists bool) {
+	v := m.addcontent_safety_fee
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// ResetContentSafetyFee resets all changes to the "content_safety_fee" field.
+func (m *GroupMutation) ResetContentSafetyFee() {
+	m.content_safety_fee = nil
+	m.addcontent_safety_fee = nil
 }
 
 // SetIsExclusive sets the "is_exclusive" field.
@@ -26106,7 +26201,7 @@ func (m *GroupMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *GroupMutation) Fields() []string {
-	fields := make([]string, 0, 70)
+	fields := make([]string, 0, 72)
 	if m.created_at != nil {
 		fields = append(fields, group.FieldCreatedAt)
 	}
@@ -26139,6 +26234,12 @@ func (m *GroupMutation) Fields() []string {
 	}
 	if m.peak_rate_multiplier != nil {
 		fields = append(fields, group.FieldPeakRateMultiplier)
+	}
+	if m.content_safety_fee_enabled != nil {
+		fields = append(fields, group.FieldContentSafetyFeeEnabled)
+	}
+	if m.content_safety_fee != nil {
+		fields = append(fields, group.FieldContentSafetyFee)
 	}
 	if m.is_exclusive != nil {
 		fields = append(fields, group.FieldIsExclusive)
@@ -26347,6 +26448,10 @@ func (m *GroupMutation) Field(name string) (ent.Value, bool) {
 		return m.PeakEnd()
 	case group.FieldPeakRateMultiplier:
 		return m.PeakRateMultiplier()
+	case group.FieldContentSafetyFeeEnabled:
+		return m.ContentSafetyFeeEnabled()
+	case group.FieldContentSafetyFee:
+		return m.ContentSafetyFee()
 	case group.FieldIsExclusive:
 		return m.IsExclusive()
 	case group.FieldStatus:
@@ -26496,6 +26601,10 @@ func (m *GroupMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldPeakEnd(ctx)
 	case group.FieldPeakRateMultiplier:
 		return m.OldPeakRateMultiplier(ctx)
+	case group.FieldContentSafetyFeeEnabled:
+		return m.OldContentSafetyFeeEnabled(ctx)
+	case group.FieldContentSafetyFee:
+		return m.OldContentSafetyFee(ctx)
 	case group.FieldIsExclusive:
 		return m.OldIsExclusive(ctx)
 	case group.FieldStatus:
@@ -26699,6 +26808,20 @@ func (m *GroupMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPeakRateMultiplier(v)
+		return nil
+	case group.FieldContentSafetyFeeEnabled:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContentSafetyFeeEnabled(v)
+		return nil
+	case group.FieldContentSafetyFee:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContentSafetyFee(v)
 		return nil
 	case group.FieldIsExclusive:
 		v, ok := value.(bool)
@@ -27127,6 +27250,9 @@ func (m *GroupMutation) AddedFields() []string {
 	if m.addpeak_rate_multiplier != nil {
 		fields = append(fields, group.FieldPeakRateMultiplier)
 	}
+	if m.addcontent_safety_fee != nil {
+		fields = append(fields, group.FieldContentSafetyFee)
+	}
 	if m.adddaily_limit_usd != nil {
 		fields = append(fields, group.FieldDailyLimitUsd)
 	}
@@ -27217,6 +27343,8 @@ func (m *GroupMutation) AddedField(name string) (ent.Value, bool) {
 		return m.AddedRateMultiplier()
 	case group.FieldPeakRateMultiplier:
 		return m.AddedPeakRateMultiplier()
+	case group.FieldContentSafetyFee:
+		return m.AddedContentSafetyFee()
 	case group.FieldDailyLimitUsd:
 		return m.AddedDailyLimitUsd()
 	case group.FieldWeeklyLimitUsd:
@@ -27291,6 +27419,13 @@ func (m *GroupMutation) AddField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.AddPeakRateMultiplier(v)
+		return nil
+	case group.FieldContentSafetyFee:
+		v, ok := value.(float64)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.AddContentSafetyFee(v)
 		return nil
 	case group.FieldDailyLimitUsd:
 		v, ok := value.(float64)
@@ -27674,6 +27809,12 @@ func (m *GroupMutation) ResetField(name string) error {
 		return nil
 	case group.FieldPeakRateMultiplier:
 		m.ResetPeakRateMultiplier()
+		return nil
+	case group.FieldContentSafetyFeeEnabled:
+		m.ResetContentSafetyFeeEnabled()
+		return nil
+	case group.FieldContentSafetyFee:
+		m.ResetContentSafetyFee()
 		return nil
 	case group.FieldIsExclusive:
 		m.ResetIsExclusive()

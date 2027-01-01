@@ -1141,6 +1141,12 @@ export default {
         peakMultiplier: '高峰倍率',
         multiplierHint: '作用于 token 计费倍率；token 计费的图片 token 同样适用，0 表示高峰 token 请求按 0 倍计费'
       },
+      contentSafetyFee: {
+        enabled: '内容安全拦截固定收费',
+        enabledHint: '开启后，本地风控中心拦截和上游内容安全拒审都会按固定金额向用户收费；关闭后不收费。',
+        fee: '固定费用（USD/次）',
+        feeHint: '向用户收取的固定金额，例如 0.1 表示每次拦截收 $0.1。'
+      },
       profitControl: {
         enable: '启用利润控制',
         enabledHint: '调度时仅允许"账号倍率 ≤ 请求实际下游倍率 ×（1 − 最低毛利率 − 安全缓冲）"的账号进入候选池；账号倍率可手工维护或由探测同步，既有排序、粘性与熔断在合格账号间照常工作。图片/视频调度暂不参与。',

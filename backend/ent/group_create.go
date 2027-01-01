@@ -168,6 +168,34 @@ func (_c *GroupCreate) SetNillablePeakRateMultiplier(v *float64) *GroupCreate {
 	return _c
 }
 
+// SetContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field.
+func (_c *GroupCreate) SetContentSafetyFeeEnabled(v bool) *GroupCreate {
+	_c.mutation.SetContentSafetyFeeEnabled(v)
+	return _c
+}
+
+// SetNillableContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableContentSafetyFeeEnabled(v *bool) *GroupCreate {
+	if v != nil {
+		_c.SetContentSafetyFeeEnabled(*v)
+	}
+	return _c
+}
+
+// SetContentSafetyFee sets the "content_safety_fee" field.
+func (_c *GroupCreate) SetContentSafetyFee(v float64) *GroupCreate {
+	_c.mutation.SetContentSafetyFee(v)
+	return _c
+}
+
+// SetNillableContentSafetyFee sets the "content_safety_fee" field if the given value is not nil.
+func (_c *GroupCreate) SetNillableContentSafetyFee(v *float64) *GroupCreate {
+	if v != nil {
+		_c.SetContentSafetyFee(*v)
+	}
+	return _c
+}
+
 // SetIsExclusive sets the "is_exclusive" field.
 func (_c *GroupCreate) SetIsExclusive(v bool) *GroupCreate {
 	_c.mutation.SetIsExclusive(v)
@@ -1119,6 +1147,14 @@ func (_c *GroupCreate) defaults() error {
 		v := group.DefaultPeakRateMultiplier
 		_c.mutation.SetPeakRateMultiplier(v)
 	}
+	if _, ok := _c.mutation.ContentSafetyFeeEnabled(); !ok {
+		v := group.DefaultContentSafetyFeeEnabled
+		_c.mutation.SetContentSafetyFeeEnabled(v)
+	}
+	if _, ok := _c.mutation.ContentSafetyFee(); !ok {
+		v := group.DefaultContentSafetyFee
+		_c.mutation.SetContentSafetyFee(v)
+	}
 	if _, ok := _c.mutation.IsExclusive(); !ok {
 		v := group.DefaultIsExclusive
 		_c.mutation.SetIsExclusive(v)
@@ -1317,6 +1353,12 @@ func (_c *GroupCreate) check() error {
 	}
 	if _, ok := _c.mutation.PeakRateMultiplier(); !ok {
 		return &ValidationError{Name: "peak_rate_multiplier", err: errors.New(`ent: missing required field "Group.peak_rate_multiplier"`)}
+	}
+	if _, ok := _c.mutation.ContentSafetyFeeEnabled(); !ok {
+		return &ValidationError{Name: "content_safety_fee_enabled", err: errors.New(`ent: missing required field "Group.content_safety_fee_enabled"`)}
+	}
+	if _, ok := _c.mutation.ContentSafetyFee(); !ok {
+		return &ValidationError{Name: "content_safety_fee", err: errors.New(`ent: missing required field "Group.content_safety_fee"`)}
 	}
 	if _, ok := _c.mutation.IsExclusive(); !ok {
 		return &ValidationError{Name: "is_exclusive", err: errors.New(`ent: missing required field "Group.is_exclusive"`)}
@@ -1557,6 +1599,14 @@ func (_c *GroupCreate) createSpec() (*Group, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PeakRateMultiplier(); ok {
 		_spec.SetField(group.FieldPeakRateMultiplier, field.TypeFloat64, value)
 		_node.PeakRateMultiplier = value
+	}
+	if value, ok := _c.mutation.ContentSafetyFeeEnabled(); ok {
+		_spec.SetField(group.FieldContentSafetyFeeEnabled, field.TypeBool, value)
+		_node.ContentSafetyFeeEnabled = value
+	}
+	if value, ok := _c.mutation.ContentSafetyFee(); ok {
+		_spec.SetField(group.FieldContentSafetyFee, field.TypeFloat64, value)
+		_node.ContentSafetyFee = value
 	}
 	if value, ok := _c.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
@@ -2091,6 +2141,36 @@ func (u *GroupUpsert) UpdatePeakRateMultiplier() *GroupUpsert {
 // AddPeakRateMultiplier adds v to the "peak_rate_multiplier" field.
 func (u *GroupUpsert) AddPeakRateMultiplier(v float64) *GroupUpsert {
 	u.Add(group.FieldPeakRateMultiplier, v)
+	return u
+}
+
+// SetContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field.
+func (u *GroupUpsert) SetContentSafetyFeeEnabled(v bool) *GroupUpsert {
+	u.Set(group.FieldContentSafetyFeeEnabled, v)
+	return u
+}
+
+// UpdateContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateContentSafetyFeeEnabled() *GroupUpsert {
+	u.SetExcluded(group.FieldContentSafetyFeeEnabled)
+	return u
+}
+
+// SetContentSafetyFee sets the "content_safety_fee" field.
+func (u *GroupUpsert) SetContentSafetyFee(v float64) *GroupUpsert {
+	u.Set(group.FieldContentSafetyFee, v)
+	return u
+}
+
+// UpdateContentSafetyFee sets the "content_safety_fee" field to the value that was provided on create.
+func (u *GroupUpsert) UpdateContentSafetyFee() *GroupUpsert {
+	u.SetExcluded(group.FieldContentSafetyFee)
+	return u
+}
+
+// AddContentSafetyFee adds v to the "content_safety_fee" field.
+func (u *GroupUpsert) AddContentSafetyFee(v float64) *GroupUpsert {
+	u.Add(group.FieldContentSafetyFee, v)
 	return u
 }
 
@@ -3279,6 +3359,41 @@ func (u *GroupUpsertOne) AddPeakRateMultiplier(v float64) *GroupUpsertOne {
 func (u *GroupUpsertOne) UpdatePeakRateMultiplier() *GroupUpsertOne {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdatePeakRateMultiplier()
+	})
+}
+
+// SetContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field.
+func (u *GroupUpsertOne) SetContentSafetyFeeEnabled(v bool) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetContentSafetyFeeEnabled(v)
+	})
+}
+
+// UpdateContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateContentSafetyFeeEnabled() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateContentSafetyFeeEnabled()
+	})
+}
+
+// SetContentSafetyFee sets the "content_safety_fee" field.
+func (u *GroupUpsertOne) SetContentSafetyFee(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetContentSafetyFee(v)
+	})
+}
+
+// AddContentSafetyFee adds v to the "content_safety_fee" field.
+func (u *GroupUpsertOne) AddContentSafetyFee(v float64) *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddContentSafetyFee(v)
+	})
+}
+
+// UpdateContentSafetyFee sets the "content_safety_fee" field to the value that was provided on create.
+func (u *GroupUpsertOne) UpdateContentSafetyFee() *GroupUpsertOne {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateContentSafetyFee()
 	})
 }
 
@@ -4795,6 +4910,41 @@ func (u *GroupUpsertBulk) AddPeakRateMultiplier(v float64) *GroupUpsertBulk {
 func (u *GroupUpsertBulk) UpdatePeakRateMultiplier() *GroupUpsertBulk {
 	return u.Update(func(s *GroupUpsert) {
 		s.UpdatePeakRateMultiplier()
+	})
+}
+
+// SetContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field.
+func (u *GroupUpsertBulk) SetContentSafetyFeeEnabled(v bool) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetContentSafetyFeeEnabled(v)
+	})
+}
+
+// UpdateContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateContentSafetyFeeEnabled() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateContentSafetyFeeEnabled()
+	})
+}
+
+// SetContentSafetyFee sets the "content_safety_fee" field.
+func (u *GroupUpsertBulk) SetContentSafetyFee(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.SetContentSafetyFee(v)
+	})
+}
+
+// AddContentSafetyFee adds v to the "content_safety_fee" field.
+func (u *GroupUpsertBulk) AddContentSafetyFee(v float64) *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.AddContentSafetyFee(v)
+	})
+}
+
+// UpdateContentSafetyFee sets the "content_safety_fee" field to the value that was provided on create.
+func (u *GroupUpsertBulk) UpdateContentSafetyFee() *GroupUpsertBulk {
+	return u.Update(func(s *GroupUpsert) {
+		s.UpdateContentSafetyFee()
 	})
 }
 

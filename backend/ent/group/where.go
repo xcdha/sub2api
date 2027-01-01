@@ -105,6 +105,16 @@ func PeakRateMultiplier(v float64) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldPeakRateMultiplier, v))
 }
 
+// ContentSafetyFeeEnabled applies equality check predicate on the "content_safety_fee_enabled" field. It's identical to ContentSafetyFeeEnabledEQ.
+func ContentSafetyFeeEnabled(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldContentSafetyFeeEnabled, v))
+}
+
+// ContentSafetyFee applies equality check predicate on the "content_safety_fee" field. It's identical to ContentSafetyFeeEQ.
+func ContentSafetyFee(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldContentSafetyFee, v))
+}
+
 // IsExclusive applies equality check predicate on the "is_exclusive" field. It's identical to IsExclusiveEQ.
 func IsExclusive(v bool) predicate.Group {
 	return predicate.Group(sql.FieldEQ(FieldIsExclusive, v))
@@ -848,6 +858,56 @@ func PeakRateMultiplierLT(v float64) predicate.Group {
 // PeakRateMultiplierLTE applies the LTE predicate on the "peak_rate_multiplier" field.
 func PeakRateMultiplierLTE(v float64) predicate.Group {
 	return predicate.Group(sql.FieldLTE(FieldPeakRateMultiplier, v))
+}
+
+// ContentSafetyFeeEnabledEQ applies the EQ predicate on the "content_safety_fee_enabled" field.
+func ContentSafetyFeeEnabledEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldContentSafetyFeeEnabled, v))
+}
+
+// ContentSafetyFeeEnabledNEQ applies the NEQ predicate on the "content_safety_fee_enabled" field.
+func ContentSafetyFeeEnabledNEQ(v bool) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldContentSafetyFeeEnabled, v))
+}
+
+// ContentSafetyFeeEQ applies the EQ predicate on the "content_safety_fee" field.
+func ContentSafetyFeeEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldEQ(FieldContentSafetyFee, v))
+}
+
+// ContentSafetyFeeNEQ applies the NEQ predicate on the "content_safety_fee" field.
+func ContentSafetyFeeNEQ(v float64) predicate.Group {
+	return predicate.Group(sql.FieldNEQ(FieldContentSafetyFee, v))
+}
+
+// ContentSafetyFeeIn applies the In predicate on the "content_safety_fee" field.
+func ContentSafetyFeeIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldIn(FieldContentSafetyFee, vs...))
+}
+
+// ContentSafetyFeeNotIn applies the NotIn predicate on the "content_safety_fee" field.
+func ContentSafetyFeeNotIn(vs ...float64) predicate.Group {
+	return predicate.Group(sql.FieldNotIn(FieldContentSafetyFee, vs...))
+}
+
+// ContentSafetyFeeGT applies the GT predicate on the "content_safety_fee" field.
+func ContentSafetyFeeGT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGT(FieldContentSafetyFee, v))
+}
+
+// ContentSafetyFeeGTE applies the GTE predicate on the "content_safety_fee" field.
+func ContentSafetyFeeGTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldGTE(FieldContentSafetyFee, v))
+}
+
+// ContentSafetyFeeLT applies the LT predicate on the "content_safety_fee" field.
+func ContentSafetyFeeLT(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLT(FieldContentSafetyFee, v))
+}
+
+// ContentSafetyFeeLTE applies the LTE predicate on the "content_safety_fee" field.
+func ContentSafetyFeeLTE(v float64) predicate.Group {
+	return predicate.Group(sql.FieldLTE(FieldContentSafetyFee, v))
 }
 
 // IsExclusiveEQ applies the EQ predicate on the "is_exclusive" field.

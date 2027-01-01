@@ -5705,6 +5705,9 @@ func (h *OpenAIGatewayHandler) recordOpenAISafetyIfMarked(c *gin.Context, apiKey
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), imageSafetyRecordTimeout)
 		defer cancel()
+		if h.gatewayService != nil && apiKey != nil && account != nil {
+			h.gatewayService.ChargeGroupContentSafetyFee(ctx, apiKey, account, requestID, model, "upstream_content_safety", h.apiKeyService)
+		}
 		cmSvc.RecordOpenAISafetyEvent(ctx, in)
 	}()
 }

@@ -68,6 +68,14 @@ func (Group) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "decimal(10,4)"}).
 			Default(1.0).
 			Comment("高峰时段叠加倍率，仅在 peak_rate_enabled 且处于 [peak_start, peak_end) 时乘入文本倍率"),
+		// 内容安全拦截固定收费（分组级统一开关）
+		field.Bool("content_safety_fee_enabled").
+			Default(false).
+			Comment("内容安全拦截固定收费开关：覆盖本地风控拦截与上游安全拒审"),
+		field.Float("content_safety_fee").
+			SchemaType(map[string]string{dialect.Postgres: "decimal(20,8)"}).
+			Default(0).
+			Comment("内容安全拦截固定收费金额（USD/次，向用户收取）"),
 		field.Bool("is_exclusive").
 			Default(false),
 		field.String("status").

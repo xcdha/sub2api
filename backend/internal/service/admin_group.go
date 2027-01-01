@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"strings"
 	"time"
@@ -528,6 +529,13 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 	if err := ValidatePeakRateConfig(subscriptionType, peakRateEnabled, peakStart, peakEnd, peakRateMultiplier); err != nil {
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
 	}
+	contentSafetyFee := input.ContentSafetyFee
+	if math.IsNaN(contentSafetyFee) || math.IsInf(contentSafetyFee, 0) || contentSafetyFee < 0 {
+		return nil, infraerrors.BadRequest("INVALID_CONTENT_SAFETY_FEE", "content_safety_fee must be a finite number >= 0")
+	}
+	if input.ContentSafetyFeeEnabled && contentSafetyFee <= 0 {
+		return nil, infraerrors.BadRequest("INVALID_CONTENT_SAFETY_FEE", "content_safety_fee must be > 0 when enabled")
+	}
 
 	profitMinMargin := 0.0
 	if input.ProfitMinMargin != nil {
@@ -636,6 +644,8 @@ func (s *adminServiceImpl) CreateGroup(ctx context.Context, input *CreateGroupIn
 		PeakStart:                       peakStart,
 		PeakEnd:                         peakEnd,
 		PeakRateMultiplier:              peakRateMultiplier,
+		ContentSafetyFeeEnabled:         input.ContentSafetyFeeEnabled,
+		ContentSafetyFee:                contentSafetyFee,
 		ProfitControlEnabled:            profitControlEnabled,
 		ProfitMinMargin:                 profitMinMargin,
 		ProfitSafetyBuffer:              profitSafetyBuffer,
@@ -944,6 +954,18 @@ func (s *adminServiceImpl) UpdateGroup(ctx context.Context, id int64, input *Upd
 	group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier = NormalizePeakRateConfig(group.SubscriptionType, group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier)
 	if err := ValidatePeakRateConfig(group.SubscriptionType, group.PeakRateEnabled, group.PeakStart, group.PeakEnd, group.PeakRateMultiplier); err != nil {
 		return nil, infraerrors.BadRequest("INVALID_PEAK_RATE_CONFIG", err.Error())
+	}
+	if input.ContentSafetyFeeEnabled != nil {
+		group.ContentSafetyFeeEnabled = *input.ContentSafetyFeeEnabled
+	}
+	if input.ContentSafetyFee != nil {
+		if math.IsNaN(*input.ContentSafetyFee) || math.IsInf(*input.ContentSafetyFee, 0) || *input.ContentSafetyFee < 0 {
+			return nil, infraerrors.BadRequest("INVALID_CONTENT_SAFETY_FEE", "content_safety_fee must be a finite number >= 0")
+		}
+		group.ContentSafetyFee = *input.ContentSafetyFee
+	}
+	if group.ContentSafetyFeeEnabled && group.ContentSafetyFee <= 0 {
+		return nil, infraerrors.BadRequest("INVALID_CONTENT_SAFETY_FEE", "content_safety_fee must be > 0 when enabled")
 	}
 	if input.ProfitControlEnabled != nil {
 		group.ProfitControlEnabled = *input.ProfitControlEnabled

@@ -28,9 +28,12 @@ type Group struct {
 	PeakStart          string
 	PeakEnd            string
 	PeakRateMultiplier float64
-	IsExclusive        bool
-	Status             string
-	Hydrated           bool // indicates the group was loaded from a trusted repository source
+	// 内容安全拦截固定收费（分组级统一开关）：本地风控拦截与上游安全拒审共用。
+	ContentSafetyFeeEnabled bool
+	ContentSafetyFee        float64
+	IsExclusive             bool
+	Status                  string
+	Hydrated                bool // indicates the group was loaded from a trusted repository source
 	// DuplicateOperationID is internal persistence metadata used only to recover
 	// an already committed one-click copy. It must never be mapped to API DTOs.
 	DuplicateOperationID string

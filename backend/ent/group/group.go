@@ -38,6 +38,10 @@ const (
 	FieldPeakEnd = "peak_end"
 	// FieldPeakRateMultiplier holds the string denoting the peak_rate_multiplier field in the database.
 	FieldPeakRateMultiplier = "peak_rate_multiplier"
+	// FieldContentSafetyFeeEnabled holds the string denoting the content_safety_fee_enabled field in the database.
+	FieldContentSafetyFeeEnabled = "content_safety_fee_enabled"
+	// FieldContentSafetyFee holds the string denoting the content_safety_fee field in the database.
+	FieldContentSafetyFee = "content_safety_fee"
 	// FieldIsExclusive holds the string denoting the is_exclusive field in the database.
 	FieldIsExclusive = "is_exclusive"
 	// FieldStatus holds the string denoting the status field in the database.
@@ -242,6 +246,8 @@ var Columns = []string{
 	FieldPeakStart,
 	FieldPeakEnd,
 	FieldPeakRateMultiplier,
+	FieldContentSafetyFeeEnabled,
+	FieldContentSafetyFee,
 	FieldIsExclusive,
 	FieldStatus,
 	FieldDuplicateOperationID,
@@ -354,6 +360,10 @@ var (
 	PeakEndValidator func(string) error
 	// DefaultPeakRateMultiplier holds the default value on creation for the "peak_rate_multiplier" field.
 	DefaultPeakRateMultiplier float64
+	// DefaultContentSafetyFeeEnabled holds the default value on creation for the "content_safety_fee_enabled" field.
+	DefaultContentSafetyFeeEnabled bool
+	// DefaultContentSafetyFee holds the default value on creation for the "content_safety_fee" field.
+	DefaultContentSafetyFee float64
 	// DefaultIsExclusive holds the default value on creation for the "is_exclusive" field.
 	DefaultIsExclusive bool
 	// DefaultStatus holds the default value on creation for the "status" field.
@@ -510,6 +520,16 @@ func ByPeakEnd(opts ...sql.OrderTermOption) OrderOption {
 // ByPeakRateMultiplier orders the results by the peak_rate_multiplier field.
 func ByPeakRateMultiplier(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPeakRateMultiplier, opts...).ToFunc()
+}
+
+// ByContentSafetyFeeEnabled orders the results by the content_safety_fee_enabled field.
+func ByContentSafetyFeeEnabled(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldContentSafetyFeeEnabled, opts...).ToFunc()
+}
+
+// ByContentSafetyFee orders the results by the content_safety_fee field.
+func ByContentSafetyFee(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldContentSafetyFee, opts...).ToFunc()
 }
 
 // ByIsExclusive orders the results by the is_exclusive field.

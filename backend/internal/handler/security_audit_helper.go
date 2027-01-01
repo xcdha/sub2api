@@ -48,21 +48,54 @@ func (h *GatewayHandler) checkSecurityAudit(c *gin.Context, reqLog *zap.Logger, 
 	if h == nil {
 		return nil
 	}
-	return runSecurityAudit(c, reqLog, h.securityAuditCoordinator, h.contentModerationService, apiKey, subject, protocol, model, body, "http")
+	decision := runSecurityAudit(c, reqLog, h.securityAuditCoordinator, h.contentModerationService, apiKey, subject, protocol, model, body, "http")
+	if decision != nil && !decision.AllowNextStage && h.gatewayService != nil {
+		chargeContentSafetyFeeOnce(c, apiKey, model, func(requestID string) {
+			h.gatewayService.ChargeGroupContentSafetyFee(c.Request.Context(), apiKey, nil, requestID, model, "local_risk_control", h.apiKeyService)
+		})
+	}
+	return decision
 }
 
 func (h *OpenAIGatewayHandler) checkSecurityAudit(c *gin.Context, reqLog *zap.Logger, apiKey *service.APIKey, subject middleware2.AuthSubject, protocol, model string, body []byte) *securityaudit.Decision {
 	if h == nil {
 		return nil
 	}
-	return runSecurityAudit(c, reqLog, h.securityAuditCoordinator, h.contentModerationService, apiKey, subject, protocol, model, body, "http")
+	decision := runSecurityAudit(c, reqLog, h.securityAuditCoordinator, h.contentModerationService, apiKey, subject, protocol, model, body, "http")
+	if decision != nil && !decision.AllowNextStage && h.gatewayService != nil {
+		chargeContentSafetyFeeOnce(c, apiKey, model, func(requestID string) {
+			h.gatewayService.ChargeGroupContentSafetyFee(c.Request.Context(), apiKey, nil, requestID, model, "local_risk_control", h.apiKeyService)
+		})
+	}
+	return decision
 }
 
 func (h *OpenAIGatewayHandler) checkSecurityAuditStage(c *gin.Context, reqLog *zap.Logger, apiKey *service.APIKey, subject middleware2.AuthSubject, protocol, model string, body []byte, stage string) *securityaudit.Decision {
 	if h == nil {
 		return nil
 	}
-	return runSecurityAudit(c, reqLog, h.securityAuditCoordinator, h.contentModerationService, apiKey, subject, protocol, model, body, stage)
+	decision := runSecurityAudit(c, reqLog, h.securityAuditCoordinator, h.contentModerationService, apiKey, subject, protocol, model, body, stage)
+	if decision != nil && !decision.AllowNextStage && h.gatewayService != nil {
+		chargeContentSafetyFeeOnce(c, apiKey, model, func(requestID string) {
+			h.gatewayService.ChargeGroupContentSafetyFee(c.Request.Context(), apiKey, nil, requestID, model, "local_risk_control", h.apiKeyService)
+		})
+	}
+	return decision
+}
+
+const contentSafetyFeeChargedContextKey = "sub2api.content_safety_fee.charged"
+
+// chargeContentSafetyFeeOnce 保证同一请求只触发一次内容安全固定收费。
+func chargeContentSafetyFeeOnce(c *gin.Context, apiKey *service.APIKey, model string, charge func(requestID string)) {
+	if c == nil || apiKey == nil || charge == nil || c.GetBool(contentSafetyFeeChargedContextKey) {
+		return
+	}
+	c.Set(contentSafetyFeeChargedContextKey, true)
+	requestID := contentModerationRequestID(c.Request.Context())
+	if requestID == "" && c.Writer != nil {
+		requestID = c.Writer.Header().Get("X-Request-Id")
+	}
+	charge(requestID)
 }
 
 func runSecurityAudit(c *gin.Context, reqLog *zap.Logger, coordinator *securityaudit.Coordinator, legacy *service.ContentModerationService, apiKey *service.APIKey, subject middleware2.AuthSubject, protocol, model string, body []byte, stage string) *securityaudit.Decision {

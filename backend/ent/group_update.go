@@ -187,6 +187,41 @@ func (_u *GroupUpdate) AddPeakRateMultiplier(v float64) *GroupUpdate {
 	return _u
 }
 
+// SetContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field.
+func (_u *GroupUpdate) SetContentSafetyFeeEnabled(v bool) *GroupUpdate {
+	_u.mutation.SetContentSafetyFeeEnabled(v)
+	return _u
+}
+
+// SetNillableContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableContentSafetyFeeEnabled(v *bool) *GroupUpdate {
+	if v != nil {
+		_u.SetContentSafetyFeeEnabled(*v)
+	}
+	return _u
+}
+
+// SetContentSafetyFee sets the "content_safety_fee" field.
+func (_u *GroupUpdate) SetContentSafetyFee(v float64) *GroupUpdate {
+	_u.mutation.ResetContentSafetyFee()
+	_u.mutation.SetContentSafetyFee(v)
+	return _u
+}
+
+// SetNillableContentSafetyFee sets the "content_safety_fee" field if the given value is not nil.
+func (_u *GroupUpdate) SetNillableContentSafetyFee(v *float64) *GroupUpdate {
+	if v != nil {
+		_u.SetContentSafetyFee(*v)
+	}
+	return _u
+}
+
+// AddContentSafetyFee adds value to the "content_safety_fee" field.
+func (_u *GroupUpdate) AddContentSafetyFee(v float64) *GroupUpdate {
+	_u.mutation.AddContentSafetyFee(v)
+	return _u
+}
+
 // SetIsExclusive sets the "is_exclusive" field.
 func (_u *GroupUpdate) SetIsExclusive(v bool) *GroupUpdate {
 	_u.mutation.SetIsExclusive(v)
@@ -1666,6 +1701,15 @@ func (_u *GroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedPeakRateMultiplier(); ok {
 		_spec.AddField(group.FieldPeakRateMultiplier, field.TypeFloat64, value)
 	}
+	if value, ok := _u.mutation.ContentSafetyFeeEnabled(); ok {
+		_spec.SetField(group.FieldContentSafetyFeeEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ContentSafetyFee(); ok {
+		_spec.SetField(group.FieldContentSafetyFee, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedContentSafetyFee(); ok {
+		_spec.AddField(group.FieldContentSafetyFee, field.TypeFloat64, value)
+	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)
 	}
@@ -2457,6 +2501,41 @@ func (_u *GroupUpdateOne) SetNillablePeakRateMultiplier(v *float64) *GroupUpdate
 // AddPeakRateMultiplier adds value to the "peak_rate_multiplier" field.
 func (_u *GroupUpdateOne) AddPeakRateMultiplier(v float64) *GroupUpdateOne {
 	_u.mutation.AddPeakRateMultiplier(v)
+	return _u
+}
+
+// SetContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field.
+func (_u *GroupUpdateOne) SetContentSafetyFeeEnabled(v bool) *GroupUpdateOne {
+	_u.mutation.SetContentSafetyFeeEnabled(v)
+	return _u
+}
+
+// SetNillableContentSafetyFeeEnabled sets the "content_safety_fee_enabled" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableContentSafetyFeeEnabled(v *bool) *GroupUpdateOne {
+	if v != nil {
+		_u.SetContentSafetyFeeEnabled(*v)
+	}
+	return _u
+}
+
+// SetContentSafetyFee sets the "content_safety_fee" field.
+func (_u *GroupUpdateOne) SetContentSafetyFee(v float64) *GroupUpdateOne {
+	_u.mutation.ResetContentSafetyFee()
+	_u.mutation.SetContentSafetyFee(v)
+	return _u
+}
+
+// SetNillableContentSafetyFee sets the "content_safety_fee" field if the given value is not nil.
+func (_u *GroupUpdateOne) SetNillableContentSafetyFee(v *float64) *GroupUpdateOne {
+	if v != nil {
+		_u.SetContentSafetyFee(*v)
+	}
+	return _u
+}
+
+// AddContentSafetyFee adds value to the "content_safety_fee" field.
+func (_u *GroupUpdateOne) AddContentSafetyFee(v float64) *GroupUpdateOne {
+	_u.mutation.AddContentSafetyFee(v)
 	return _u
 }
 
@@ -3968,6 +4047,15 @@ func (_u *GroupUpdateOne) sqlSave(ctx context.Context) (_node *Group, err error)
 	}
 	if value, ok := _u.mutation.AddedPeakRateMultiplier(); ok {
 		_spec.AddField(group.FieldPeakRateMultiplier, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.ContentSafetyFeeEnabled(); ok {
+		_spec.SetField(group.FieldContentSafetyFeeEnabled, field.TypeBool, value)
+	}
+	if value, ok := _u.mutation.ContentSafetyFee(); ok {
+		_spec.SetField(group.FieldContentSafetyFee, field.TypeFloat64, value)
+	}
+	if value, ok := _u.mutation.AddedContentSafetyFee(); ok {
+		_spec.AddField(group.FieldContentSafetyFee, field.TypeFloat64, value)
 	}
 	if value, ok := _u.mutation.IsExclusive(); ok {
 		_spec.SetField(group.FieldIsExclusive, field.TypeBool, value)

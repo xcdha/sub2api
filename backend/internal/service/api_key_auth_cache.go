@@ -135,6 +135,9 @@ type APIKeyAuthGroupSnapshot struct {
 	PeakStart          string  `json:"peak_start"`
 	PeakEnd            string  `json:"peak_end"`
 	PeakRateMultiplier float64 `json:"peak_rate_multiplier"`
+	// 内容安全拦截固定收费：随认证快照透传，本地拦截与上游拒审计费均读取。
+	ContentSafetyFeeEnabled bool    `json:"content_safety_fee_enabled"`
+	ContentSafetyFee        float64 `json:"content_safety_fee"`
 
 	// 分组利润控制：调度准入门在直连热路径上读的就是这份快照——门解析
 	// （resolveOpenAIProfitControlGate / resolveProfitControlGroup）优先取
