@@ -672,6 +672,14 @@ export default {
     loadFailed: '加载模型广场失败',
     noSearchResult: '没有匹配的模型',
     anonymousHint: '登录后可查看你的专属分组与专属倍率',
+    stats: {
+      groups: '分组',
+      models: '模型',
+      platforms: '平台'
+    },
+    modelsCount: '{count} 个模型',
+    collapse: '收起模型价格',
+    expand: '展开模型价格',
     filters: {
       platformLabel: '平台',
       groupLabel: '分组',

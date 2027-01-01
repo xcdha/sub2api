@@ -3,10 +3,24 @@
     <!-- 页头(独立形态下展示标题;后台形态 AppHeader 已有页面标题) -->
     <div v-if="!embedded">
       <div class="plaza-header">
-        <div>
+        <div class="min-w-0">
           <span class="plaza-kicker">MODEL CATALOG</span>
           <h1 class="plaza-title">{{ t('modelPlaza.title') }}</h1>
           <p class="plaza-subtitle">{{ t('modelPlaza.description') }}</p>
+        </div>
+        <div v-if="response" class="plaza-stats">
+          <div class="plaza-stat">
+            <b>{{ stats.groups }}</b>
+            <span>{{ t('modelPlaza.stats.groups') }}</span>
+          </div>
+          <div class="plaza-stat">
+            <b>{{ stats.models }}</b>
+            <span>{{ t('modelPlaza.stats.models') }}</span>
+          </div>
+          <div class="plaza-stat">
+            <b>{{ stats.platforms }}</b>
+            <span>{{ t('modelPlaza.stats.platforms') }}</span>
+          </div>
         </div>
       </div>
     </div>
@@ -156,6 +170,15 @@ const filteredGroups = computed(() => {
     (a, b) => effectiveRate(a) - effectiveRate(b) || a.name.localeCompare(b.name)
   )
 })
+
+const stats = computed(() => {
+  const groups = filteredGroups.value
+  return {
+    groups: groups.length,
+    models: groups.reduce((sum, group) => sum + group.models.length, 0),
+    platforms: new Set(groups.map((group) => group.platform).filter(Boolean)).size
+  }
+})
 </script>
 
 <style scoped>
@@ -193,6 +216,21 @@ const filteredGroups = computed(() => {
 :global(html.dark .plaza-kicker) { color: var(--plaza-p300); }
 .plaza-title { margin-top: 8px; font-size: clamp(1.75rem, 3vw, 2.4rem); line-height: 1.1; font-weight: 800; letter-spacing: -.04em; width: fit-content; background: var(--plaza-title-gradient); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .plaza-subtitle { margin-top: 8px; max-width: 720px; font-size: 13px; line-height: 1.7; color: var(--plaza-muted); }
+.plaza-stats { display: flex; flex-wrap: wrap; gap: 8px; }
+.plaza-stat {
+  display: flex;
+  min-width: 72px;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: 14px;
+  border: 1px solid var(--plaza-border);
+  background: var(--plaza-card-bg);
+  box-shadow: var(--plaza-card-shadow);
+  backdrop-filter: blur(12px);
+  padding: 9px 12px;
+}
+.plaza-stat b { font-size: 16px; line-height: 1.1; font-weight: 800; color: var(--plaza-strong); font-variant-numeric: tabular-nums; }
+.plaza-stat span { font-size: 9px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--plaza-muted); }
 .plaza-desc { line-height: 1.7; }
 
 .plaza-description {
@@ -228,5 +266,10 @@ const filteredGroups = computed(() => {
 .plaza-description :deep(code) { border-radius: 6px; background: var(--plaza-chip-bg); padding: 2px 6px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--plaza-strong); }
 .plaza-description :deep(blockquote) { margin: 8px 0; border-left: 3px solid color-mix(in srgb, var(--plaza-p500) 42%, transparent); padding-left: 12px; color: var(--plaza-muted); }
 .plaza-anon-hint { color: var(--plaza-muted); }
+@media (max-width: 720px) {
+  .plaza-header { align-items: flex-start; flex-direction: column; }
+  .plaza-stats { width: 100%; }
+  .plaza-stat { flex: 1; min-width: 0; }
+}
 .plaza-empty { border-radius: 22px; border: 1px dashed var(--plaza-border); background: var(--plaza-card-bg); padding: 48px 20px; text-align: center; font-size: 13px; color: var(--plaza-muted); }
 </style>

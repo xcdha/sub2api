@@ -667,6 +667,14 @@ export default {
     loadFailed: 'Failed to load model plaza',
     noSearchResult: 'No matching models',
     anonymousHint: 'Sign in to see your exclusive groups and personal rates',
+    stats: {
+      groups: 'Groups',
+      models: 'Models',
+      platforms: 'Platforms'
+    },
+    modelsCount: '{count} models',
+    collapse: 'Collapse pricing',
+    expand: 'Expand pricing',
     filters: {
       platformLabel: 'Platform',
       groupLabel: 'Group',
