@@ -945,5 +945,6 @@ func registerPelicanRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		pelican.DELETE("/candy/configs/:id", h.Pelican.AdminDeleteCandyConfig)
 		pelican.POST("/candy/configs/:id/run", h.Pelican.AdminRunCandyConfig)
 		pelican.GET("/candy/results", h.Pelican.AdminListCandyResults)
+		pelican.DELETE("/self-tests", h.Pelican.AdminClearSelfTests)
 	}
 }

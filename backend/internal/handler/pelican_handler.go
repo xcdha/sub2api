@@ -347,3 +347,12 @@ func (h *PelicanHandler) AdminListCandyResults(c *gin.Context) {
 	}
 	response.Success(c, items)
 }
+
+func (h *PelicanHandler) AdminClearSelfTests(c *gin.Context) {
+	deletedTests, deletedWorks, err := h.svc.ClearSelfTestRecords(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"deleted_self_tests": deletedTests, "deleted_works": deletedWorks})
+}

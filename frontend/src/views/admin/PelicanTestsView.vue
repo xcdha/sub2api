@@ -206,7 +206,12 @@
             <h2>最近作品</h2>
             <p>成功生成的 HTML / SVG 作品，用户端会同步展示。</p>
           </div>
-          <button type="button" class="btn btn-secondary btn-sm" @click="loadWorks">刷新作品</button>
+          <div class="flex items-center gap-2">
+            <button type="button" class="btn btn-secondary btn-sm" :disabled="clearingSelfTests" @click="clearSelfTests">
+              {{ clearingSelfTests ? '清空中…' : '清空自测记录' }}
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" @click="loadWorks">刷新作品</button>
+          </div>
         </div>
         <div v-if="!works.length" class="p-8 text-center text-sm text-gray-500">还没有成功生成的作品。</div>
         <div v-else class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
@@ -320,6 +325,7 @@ const addingQuestion = ref(false)
 const candyConfigs = ref<PelicanCandyConfig[]>([])
 const candyResults = ref<PelicanCandyResult[]>([])
 const addingCandy = ref(false)
+const clearingSelfTests = ref(false)
 const runningCandyId = ref<number | null>(null)
 const candyForm = reactive({
   group_id: 0,
@@ -462,6 +468,19 @@ async function runPlan(plan: PelicanPlan) {
     appStore.showError(extractApiErrorMessage(err, '运行失败'))
   } finally {
     runningId.value = null
+  }
+}
+async function clearSelfTests() {
+  if (!window.confirm('清空全部用户自测记录和自测作品？此操作不可恢复。')) return
+  clearingSelfTests.value = true
+  try {
+    const res = await pelicanAdminAPI.clearSelfTests()
+    appStore.showSuccess(`已清空 ${res.deleted_self_tests} 条记录、${res.deleted_works} 件自测作品`)
+    works.value = await pelicanAdminAPI.listWorks(100)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '清空失败'))
+  } finally {
+    clearingSelfTests.value = false
   }
 }
 async function removeWork(work: PelicanWork) {

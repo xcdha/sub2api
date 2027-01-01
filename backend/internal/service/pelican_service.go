@@ -295,6 +295,28 @@ func (s *PelicanService) ListWorks(ctx context.Context, limit int, groupID int64
 	return out, rows.Err()
 }
 
+func (s *PelicanService) ClearSelfTestRecords(ctx context.Context) (int64, int64, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	resWorks, err := tx.ExecContext(ctx, `DELETE FROM pelican_works WHERE source='self'`)
+	if err != nil {
+		return 0, 0, err
+	}
+	deletedWorks, _ := resWorks.RowsAffected()
+	resTests, err := tx.ExecContext(ctx, `DELETE FROM pelican_self_tests`)
+	if err != nil {
+		return 0, 0, err
+	}
+	deletedTests, _ := resTests.RowsAffected()
+	if err := tx.Commit(); err != nil {
+		return 0, 0, err
+	}
+	return deletedTests, deletedWorks, nil
+}
+
 func (s *PelicanService) GetWork(ctx context.Context, id int64) (*PelicanWork, error) {
 	var w PelicanWork
 	var planID sql.NullInt64

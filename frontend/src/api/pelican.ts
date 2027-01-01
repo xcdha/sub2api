@@ -178,6 +178,10 @@ export const pelicanAdminAPI = {
   async listCandyResults(limit = 100): Promise<PelicanCandyResult[]> {
     const { data } = await apiClient.get('/admin/pelican-tests/candy/results', { params: { limit } })
     return data
+  },
+  async clearSelfTests(): Promise<{ deleted_self_tests: number; deleted_works: number }> {
+    const { data } = await apiClient.delete('/admin/pelican-tests/self-tests')
+    return data
   }
 }
 
