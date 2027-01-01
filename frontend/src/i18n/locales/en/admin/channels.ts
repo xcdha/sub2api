@@ -572,6 +572,7 @@ export default {
       runNow: 'Run Now',
       runSuccess: 'Check completed',
       runFailed: 'Check failed',
+      runDisabledV2: 'Active V1 probes are disabled in V2 mode. Switch the system setting back to V1 to run checks.',
       duplicate: 'Duplicate',
       duplicating: 'Duplicating',
       duplicateSuccess: 'Monitor duplicated as "{name}" and disabled. Review its configuration before enabling it.',

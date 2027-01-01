@@ -105,6 +105,7 @@
               :row="row"
               :running="runningId === row.id"
               :duplicating="duplicatingIds.has(row.id)"
+              :can-run="isV1Mode"
               @run="handleRunNow"
               @duplicate="handleDuplicate"
               @edit="openEditDialog"
@@ -326,7 +327,7 @@ async function toggleEnabled(row: ChannelMonitor) {
 
 async function handleRunNow(row: ChannelMonitor) {
   if (!isV1Mode.value) {
-    appStore.showError(t('admin.channelMonitor.runFailed'))
+    appStore.showError(t('admin.channelMonitor.runDisabledV2'))
     return
   }
   if (runningId.value != null) return

@@ -1,9 +1,10 @@
 <template>
   <div class="flex items-center gap-1">
     <button
-      @click="$emit('run', row)"
-      :disabled="running"
-      class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+      :title="runTitle"
+      :disabled="running || !canRun"
+      class="flex flex-col items-center gap-0.5 rounded-lg p-1.5 text-gray-500 transition-colors hover:bg-gray-100 hover:text-primary-600 disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-500 dark:hover:bg-dark-700 dark:hover:text-primary-400"
+      @click="canRun && $emit('run', row)"
     >
       <Icon name="refresh" size="sm" :class="running ? 'animate-spin' : ''" />
       <span class="text-xs">{{ t('admin.channelMonitor.runNow') }}</span>
@@ -43,11 +44,14 @@ import { useI18n } from 'vue-i18n'
 import type { ChannelMonitor } from '@/api/admin/channelMonitor'
 import Icon from '@/components/icons/Icon.vue'
 
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   row: ChannelMonitor
   running: boolean
   duplicating: boolean
-}>()
+  canRun?: boolean
+}>(), {
+  canRun: true
+})
 
 defineEmits<{
   (e: 'run', row: ChannelMonitor): void
@@ -57,6 +61,10 @@ defineEmits<{
 }>()
 
 const { t } = useI18n()
+const runTitle = computed(() => {
+  if (!props.canRun) return t('admin.channelMonitor.runDisabledV2')
+  return t('admin.channelMonitor.runNow')
+})
 const duplicateTitle = computed(() => {
   if (props.row.api_key_decrypt_failed) return t('admin.channelMonitor.duplicateKeyUnavailable')
   if (props.duplicating) return t('admin.channelMonitor.duplicating')

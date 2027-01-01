@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -22,17 +23,29 @@ func NewChannelMonitorV2Repository(db *sql.DB) service.ChannelMonitorV2Repositor
 func (r *channelMonitorV2Repository) GetConfig(ctx context.Context) (*service.ChannelMonitorV2Config, error) {
 	var cfg service.ChannelMonitorV2Config
 	var platforms, thresholds []byte
-	err := r.db.QueryRowContext(ctx, `
+	read := func() error {
+		return r.db.QueryRowContext(ctx, `
 		SELECT version, enabled, refresh_interval_seconds, platforms, group_ids,
 		       COALESCE(ignored_error_categories, '{}'),
 		       COALESCE(health_thresholds, '{}'::jsonb),
 		       updated_at, updated_by
 		FROM channel_monitor_v2_config WHERE id = 1`).Scan(
-		&cfg.Version, &cfg.Enabled, &cfg.RefreshIntervalSeconds, &platforms,
-		pq.Array(&cfg.GroupIDs), pq.Array(&cfg.IgnoredErrorCategories),
-		&thresholds,
-		&cfg.UpdatedAt, &cfg.UpdatedBy,
-	)
+			&cfg.Version, &cfg.Enabled, &cfg.RefreshIntervalSeconds, &platforms,
+			pq.Array(&cfg.GroupIDs), pq.Array(&cfg.IgnoredErrorCategories),
+			&thresholds,
+			&cfg.UpdatedAt, &cfg.UpdatedBy,
+		)
+	}
+	err := read()
+	if errors.Is(err, sql.ErrNoRows) {
+		// 配置表单例行可能因历史恢复/误删缺失；首次读取时自愈，避免所有监控接口 500。
+		if _, insertErr := r.db.ExecContext(ctx, `
+			INSERT INTO channel_monitor_v2_config (id) VALUES (1)
+			ON CONFLICT (id) DO NOTHING`); insertErr != nil {
+			return nil, fmt.Errorf("init channel monitor v2 config: %w", insertErr)
+		}
+		err = read()
+	}
 	if err != nil {
 		return nil, fmt.Errorf("get channel monitor v2 config: %w", err)
 	}

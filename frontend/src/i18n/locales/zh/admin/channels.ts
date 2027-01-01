@@ -572,6 +572,7 @@ export default {
       runNow: '立即检测',
       runSuccess: '检测完成',
       runFailed: '检测失败',
+      runDisabledV2: '当前为 V2 模式，V1 主动探测已停用；请先在系统设置切回 V1 模式再检测',
       duplicate: '复制',
       duplicating: '复制中',
       duplicateSuccess: '监控已复制为「{name}」，已默认停用，请确认配置后再启用',
