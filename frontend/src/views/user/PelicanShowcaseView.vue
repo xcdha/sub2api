@@ -1,0 +1,177 @@
+<template>
+  <AppLayout>
+    <div class="pelican-page space-y-6 pb-10">
+      <header class="pelican-hero">
+        <div class="min-w-0">
+          <span class="pelican-kicker">PELICAN INTELLIGENCE</span>
+          <h1>鹈鹕测智</h1>
+          <p>同一道题，不同模型。看一只鹈鹕如何骑上自行车。</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select v-model="selectedGroup" class="pelican-select">
+            <option value="">全部分组</option>
+            <option v-for="g in groupOptions" :key="g" :value="g">{{ g }}</option>
+          </select>
+          <select v-model="selectedModel" class="pelican-select">
+            <option value="">全部模型</option>
+            <option v-for="m in modelOptions" :key="m" :value="m">{{ m }}</option>
+          </select>
+          <button type="button" class="pelican-btn" :disabled="loading" @click="load">
+            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
+            刷新
+          </button>
+        </div>
+      </header>
+
+      <div v-if="loading && !works.length" class="pelican-grid">
+        <div v-for="i in 6" :key="i" class="pelican-card pelican-skeleton"></div>
+      </div>
+
+      <div v-else-if="!enabled" class="pelican-empty">
+        <Icon name="shield" size="xl" class="h-10 w-10" />
+        <h3>展示页暂未开放</h3>
+        <p>管理员开启「鹈鹕测智」展示后，这里会出现各分组生成的作品。</p>
+      </div>
+
+      <div v-else-if="!filteredWorks.length" class="pelican-empty">
+        <Icon name="inbox" size="xl" class="h-10 w-10" />
+        <h3>还没有作品</h3>
+        <p>等待后台分组测试生成第一件鹈鹕骑行作品。</p>
+      </div>
+
+      <div v-else class="pelican-grid">
+        <article v-for="work in filteredWorks" :key="work.id" class="pelican-card">
+          <button type="button" class="pelican-preview" :title="'查看大图'" @click="openPreview(work)">
+            <iframe
+              :srcdoc="work.content"
+              sandbox="allow-scripts"
+              loading="lazy"
+              tabindex="-1"
+              title="鹈鹕骑行作品"
+            ></iframe>
+          </button>
+          <div class="pelican-card-body">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="pelican-model">{{ work.model || '未设置模型' }}</span>
+              <span v-if="work.reasoning_effort" class="pelican-chip">{{ work.reasoning_effort }}</span>
+              <span class="pelican-chip">{{ work.format.toUpperCase() }}</span>
+            </div>
+            <p class="pelican-group">{{ work.group_name || `分组 #${work.group_id}` }}</p>
+            <div class="pelican-meta">
+              <span>{{ formatDuration(work.duration_ms) }}</span>
+              <span>{{ formatTime(work.created_at) }}</span>
+            </div>
+          </div>
+        </article>
+      </div>
+
+      <Teleport to="body">
+        <div v-if="previewWork" class="pelican-modal" @click.self="previewWork = null">
+          <div class="pelican-modal-card">
+            <header class="flex items-center justify-between gap-3 border-b border-gray-200/70 px-4 py-3 dark:border-dark-700">
+              <div class="min-w-0">
+                <strong class="block truncate text-sm">{{ previewWork.model }} · {{ previewWork.group_name }}</strong>
+                <span class="text-xs text-gray-500">{{ previewWork.reasoning_effort || 'default' }} · {{ formatDuration(previewWork.duration_ms) }}</span>
+              </div>
+              <button type="button" class="pelican-btn" @click="previewWork = null">关闭</button>
+            </header>
+            <iframe :srcdoc="previewWork.content" sandbox="allow-scripts" class="h-[min(72vh,760px)] w-full" title="鹈鹕骑行作品大图"></iframe>
+          </div>
+        </div>
+      </Teleport>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import Icon from '@/components/icons/Icon.vue'
+import { pelicanAPI, type PelicanWork } from '@/api/pelican'
+import { useAppStore } from '@/stores/app'
+import { extractApiErrorMessage } from '@/utils/apiError'
+
+const appStore = useAppStore()
+const loading = ref(false)
+const enabled = ref(true)
+const works = ref<PelicanWork[]>([])
+const selectedGroup = ref('')
+const selectedModel = ref('')
+const previewWork = ref<PelicanWork | null>(null)
+
+const groupOptions = computed(() => [...new Set(works.value.map((w) => w.group_name).filter(Boolean))].sort())
+const modelOptions = computed(() => [...new Set(works.value.map((w) => w.model).filter(Boolean))].sort())
+const filteredWorks = computed(() =>
+  works.value.filter((w) =>
+    (!selectedGroup.value || w.group_name === selectedGroup.value) &&
+    (!selectedModel.value || w.model === selectedModel.value),
+  ),
+)
+
+async function load() {
+  loading.value = true
+  try {
+    const res = await pelicanAPI.getShowcase()
+    enabled.value = res.enabled
+    works.value = res.works || []
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '加载鹈鹕测智失败'))
+  } finally {
+    loading.value = false
+  }
+}
+
+function openPreview(work: PelicanWork) {
+  previewWork.value = work
+}
+function formatDuration(ms: number) {
+  if (!ms) return '—'
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`
+}
+function formatTime(value: string) {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.pelican-page { color: #15243a; }
+:global(html.dark .pelican-page) { color: #e2e8f0; }
+.pelican-hero { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; border-radius: 22px; border: 1px solid #e0eaed; background: rgba(255,255,255,.78); padding: 20px 22px; box-shadow: 0 8px 24px rgba(39,76,90,.07); backdrop-filter: blur(12px); }
+:global(html.dark .pelican-hero) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
+.pelican-kicker { font-size: 10px; font-weight: 800; letter-spacing: .18em; color: rgb(var(--c-primary-600, 13 148 136)); }
+:global(html.dark .pelican-kicker) { color: rgb(var(--c-primary-300, 94 234 212)); }
+.pelican-hero h1 { margin: 6px 0 4px; font-size: 26px; font-weight: 800; letter-spacing: -.03em; color: #0f172a; }
+:global(html.dark .pelican-hero h1) { color: #f8fafc; }
+.pelican-hero p { margin: 0; color: #64748b; font-size: 13px; }
+:global(html.dark .pelican-hero p) { color: #94a3b8; }
+.pelican-btn, .pelican-select { display: inline-flex; height: 36px; align-items: center; gap: 6px; border-radius: 10px; border: 1px solid #dbe5e8; background: #fff; padding: 0 12px; color: #355267; font-size: 12px; }
+:global(html.dark .pelican-btn), :global(html.dark .pelican-select) { border-color: rgba(148,163,184,.18); background: rgba(255,255,255,.04); color: #cbd5e1; }
+.pelican-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.pelican-card { overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
+.pelican-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(39,76,90,.13); }
+:global(html.dark .pelican-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
+.pelican-preview { display: block; width: 100%; height: 220px; cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
+:global(html.dark .pelican-preview) { border-color: rgba(148,163,184,.12); background: #fff; }
+.pelican-preview iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.pelican-card-body { padding: 14px 16px 16px; }
+.pelican-model { border-radius: 7px; background: color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 11%, transparent); padding: 4px 8px; color: rgb(var(--c-primary-700, 15 118 110)); font-size: 12px; font-weight: 700; }
+:global(html.dark .pelican-model) { color: rgb(var(--c-primary-300, 94 234 212)); }
+.pelican-chip { border-radius: 6px; background: #eef2f4; padding: 3px 6px; color: #64748b; font-size: 10px; font-weight: 600; }
+:global(html.dark .pelican-chip) { background: rgba(148,163,184,.14); color: #cbd5e1; }
+.pelican-group { margin: 9px 0 0; font-size: 13px; font-weight: 600; color: #0f172a; }
+:global(html.dark .pelican-group) { color: #f8fafc; }
+.pelican-meta { display: flex; justify-content: space-between; gap: 8px; margin-top: 8px; color: #94a3b8; font-size: 11px; }
+.pelican-empty { display: flex; min-height: 320px; flex-direction: column; align-items: center; justify-content: center; border-radius: 22px; border: 1px dashed #d8e3e6; color: #94a3b8; text-align: center; }
+.pelican-empty h3 { margin: 14px 0 6px; color: #0f172a; font-size: 16px; }
+:global(html.dark .pelican-empty h3) { color: #f8fafc; }
+.pelican-empty p { margin: 0; font-size: 12px; }
+.pelican-skeleton { min-height: 300px; background: linear-gradient(90deg, #eef2f4 25%, #f8fafc 37%, #eef2f4 63%); background-size: 400% 100%; animation: pelican-shimmer 1.4s ease infinite; }
+@keyframes pelican-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+.pelican-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(2,6,23,.65); padding: 18px; backdrop-filter: blur(4px); }
+.pelican-modal-card { width: min(1100px, 100%); overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+:global(html.dark .pelican-modal-card) { background: #0b1220; color: #e2e8f0; }
+</style>

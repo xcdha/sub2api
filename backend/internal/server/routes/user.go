@@ -149,6 +149,9 @@ func RegisterUserRoutes(
 			subscriptions.GET("/summary", h.Subscription.GetSummary)
 		}
 
+		// 鹈鹕测智展示（用户只读）
+		authenticated.GET("/pelican/showcase", h.Pelican.UserShowcase)
+
 		// 渠道监控（用户只读）
 		monitors := authenticated.Group("/channel-monitors")
 		{

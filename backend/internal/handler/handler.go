@@ -58,6 +58,7 @@ type Handlers struct {
 	ChannelMonitor   *ChannelMonitorUserHandler
 	Checkin          *CheckinHandler
 	ChannelMonitorV2 *ChannelMonitorV2Handler
+	Pelican          *PelicanHandler
 	Admin            *AdminHandlers
 	Gateway          *GatewayHandler
 	OpenAIGateway    *OpenAIGatewayHandler

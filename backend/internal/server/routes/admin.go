@@ -127,6 +127,7 @@ func RegisterAdminRoutes(
 		// 渠道监控
 		registerChannelMonitorRoutes(admin, h, settingService)
 		registerChannelMonitorV2Routes(admin, h, settingService)
+		registerPelicanRoutes(admin, h)
 
 		// 风控中心
 		registerContentModerationRoutes(admin, h)
@@ -920,5 +921,20 @@ func channelMonitorModeV2Guard(settingService *service.SettingService) gin.Handl
 			return
 		}
 		c.Next()
+	}
+}
+
+func registerPelicanRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
+	pelican := admin.Group("/pelican-tests")
+	{
+		pelican.GET("/settings", h.Pelican.AdminGetSettings)
+		pelican.PUT("/settings", h.Pelican.AdminUpdateSettings)
+		pelican.GET("/plans", h.Pelican.AdminListPlans)
+		pelican.POST("/plans", h.Pelican.AdminCreatePlan)
+		pelican.PUT("/plans/:id", h.Pelican.AdminUpdatePlan)
+		pelican.DELETE("/plans/:id", h.Pelican.AdminDeletePlan)
+		pelican.POST("/plans/:id/run", h.Pelican.AdminRunPlan)
+		pelican.GET("/works", h.Pelican.AdminListWorks)
+		pelican.DELETE("/works/:id", h.Pelican.AdminDeleteWork)
 	}
 }

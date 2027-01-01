@@ -180,6 +180,7 @@ export default {
     groups: '分组管理',
     channels: '渠道管理',
     availableChannels: '可用渠道',
+    pelican: '鹈鹕测智',
     modelPlaza: '模型广场',
     subscriptions: '订阅管理',
     accounts: '账号管理',

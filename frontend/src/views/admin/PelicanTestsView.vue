@@ -1,0 +1,351 @@
+<template>
+  <AppLayout>
+    <div class="pelican-admin space-y-6 pb-10">
+      <header class="pelican-head">
+        <div>
+          <span class="pelican-kicker">PELICAN INTELLIGENCE</span>
+          <h1>鹈鹕测智配置</h1>
+          <p>按分组定时出题，由账号池生成鹈鹕骑行作品，并在用户端「鹈鹕测智」展示。</p>
+        </div>
+        <button type="button" class="btn btn-primary" @click="openCreate">
+          <Icon name="plus" size="sm" />
+          新建分组测试
+        </button>
+      </header>
+
+      <section class="pelican-panel">
+        <div class="pelican-panel-head">
+          <div>
+            <h2>展示设置</h2>
+            <p>控制用户端页面开关、作品数量和自动清理。</p>
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" :disabled="savingSettings" @click="saveSettings">
+            {{ savingSettings ? '保存中…' : '保存设置' }}
+          </button>
+        </div>
+        <div class="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+          <label class="pelican-check">
+            <input v-model="settings.enabled" type="checkbox" />
+            <span>启用测智任务</span>
+          </label>
+          <label class="pelican-check">
+            <input v-model="settings.showcase_enabled" type="checkbox" />
+            <span>开放用户展示页</span>
+          </label>
+          <label class="pelican-field">
+            <span>每组最多保留（张）</span>
+            <input v-model.number="settings.max_items" type="number" min="1" max="200" class="input" />
+          </label>
+          <label class="pelican-field">
+            <span>作品保留天数</span>
+            <input v-model.number="settings.retention_days" type="number" min="1" max="180" class="input" />
+          </label>
+        </div>
+      </section>
+
+      <section class="pelican-panel">
+        <div class="pelican-panel-head">
+          <div>
+            <h2>分组测试</h2>
+            <p>模型留空时使用账号默认模型；支持按间隔自动运行，也可立即运行。</p>
+          </div>
+        </div>
+        <div v-if="!plans.length" class="p-8 text-center text-sm text-gray-500">还没有分组测试，点击右上角新建。</div>
+        <div v-else class="divide-y divide-gray-100 dark:divide-dark-700">
+          <div v-for="plan in plans" :key="plan.id" class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <strong class="text-sm text-gray-900 dark:text-white">{{ plan.group_name || `分组 #${plan.group_id}` }}</strong>
+                <span class="pelican-badge" :class="plan.enabled ? 'ok' : 'off'">{{ plan.enabled ? '启用中' : '已暂停' }}</span>
+                <span class="pelican-badge">{{ plan.model || '默认模型' }}</span>
+                <span class="pelican-badge">{{ plan.interval_minutes }} 分钟</span>
+                <span class="pelican-badge">每次 {{ plan.samples }} 份</span>
+              </div>
+              <p class="mt-1.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">{{ plan.prompt }}</p>
+              <p class="mt-1 text-[11px] text-gray-400">最近运行：{{ formatTime(plan.last_run_at) }} · 下次：{{ formatTime(plan.next_run_at) }}</p>
+            </div>
+            <div class="flex shrink-0 items-center gap-2">
+              <button type="button" class="btn btn-primary btn-sm" :disabled="runningId === plan.id" @click="runPlan(plan)">
+                {{ runningId === plan.id ? '生成中…' : '立即运行' }}
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" @click="openEdit(plan)">编辑</button>
+              <button type="button" class="btn btn-ghost btn-sm !text-red-600" @click="removePlan(plan)">删除</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="pelican-panel">
+        <div class="pelican-panel-head">
+          <div>
+            <h2>最近作品</h2>
+            <p>成功生成的 HTML / SVG 作品，用户端会同步展示。</p>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" @click="loadWorks">刷新作品</button>
+        </div>
+        <div v-if="!works.length" class="p-8 text-center text-sm text-gray-500">还没有成功生成的作品。</div>
+        <div v-else class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <article v-for="work in works" :key="work.id" class="works-card">
+            <div class="works-preview">
+              <iframe :srcdoc="work.content" sandbox="allow-scripts" loading="lazy" title="作品预览"></iframe>
+            </div>
+            <div class="p-3">
+              <div class="flex items-center justify-between gap-2">
+                <strong class="truncate text-xs">{{ work.model }}</strong>
+                <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeWork(work)">删除</button>
+              </div>
+              <p class="mt-1 truncate text-[11px] text-gray-500">{{ work.group_name }} · {{ work.reasoning_effort || 'default' }} · {{ formatDuration(work.duration_ms) }}</p>
+              <p class="text-[10px] text-gray-400">{{ formatTime(work.created_at) }}</p>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <Teleport to="body">
+        <div v-if="showEditor" class="pelican-modal" @click.self="showEditor = false">
+          <div class="pelican-modal-card">
+            <header class="flex items-center justify-between border-b border-gray-100 px-5 py-4 dark:border-dark-700">
+              <h3 class="text-base font-bold">{{ editingId ? '编辑分组测试' : '新建分组测试' }}</h3>
+              <button type="button" class="btn btn-ghost btn-sm" @click="showEditor = false">关闭</button>
+            </header>
+            <div class="max-h-[75vh] space-y-4 overflow-y-auto p-5">
+              <label class="pelican-field">
+                <span>分组</span>
+                <select v-model="form.group_id" class="input" @change="syncGroupName">
+                  <option :value="0">选择分组</option>
+                  <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}（{{ g.platform }}）</option>
+                </select>
+              </label>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <label class="pelican-field">
+                  <span>模型 ID（留空使用账号默认）</span>
+                  <input v-model="form.model" class="input" placeholder="例如 gpt-6-astra / claude-opus-5-5" />
+                </label>
+                <label class="pelican-field">
+                  <span>推理强度</span>
+                  <input v-model="form.reasoning_effort" class="input" placeholder="low / medium / high" />
+                </label>
+              </div>
+              <div class="grid gap-4 sm:grid-cols-3">
+                <label class="pelican-field">
+                  <span>间隔（分钟）</span>
+                  <input v-model.number="form.interval_minutes" type="number" min="1" max="10080" class="input" />
+                </label>
+                <label class="pelican-field">
+                  <span>每次生成份数</span>
+                  <input v-model.number="form.samples" type="number" min="1" max="4" class="input" />
+                </label>
+                <label class="pelican-check mt-6">
+                  <input v-model="form.enabled" type="checkbox" />
+                  <span>启用自动运行</span>
+                </label>
+              </div>
+              <label class="pelican-field">
+                <span>提示词</span>
+                <textarea v-model="form.prompt" rows="5" class="input font-mono text-xs" placeholder="留空使用默认鹈鹕骑行提示词"></textarea>
+              </label>
+              <p class="text-xs text-gray-500">默认提示词会要求模型输出完整的自包含 SVG / HTML 鹈鹕骑行动画。</p>
+            </div>
+            <footer class="flex justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-dark-700">
+              <button type="button" class="btn btn-secondary btn-sm" @click="showEditor = false">取消</button>
+              <button type="button" class="btn btn-primary btn-sm" :disabled="savingPlan" @click="savePlan">
+                {{ savingPlan ? '保存中…' : '保存' }}
+              </button>
+            </footer>
+          </div>
+        </div>
+      </Teleport>
+    </div>
+  </AppLayout>
+</template>
+
+<script setup lang="ts">
+import { onMounted, reactive, ref } from 'vue'
+import AppLayout from '@/components/layout/AppLayout.vue'
+import Icon from '@/components/icons/Icon.vue'
+import adminAPI from '@/api/admin'
+import { pelicanAdminAPI, type PelicanPlan, type PelicanSettings, type PelicanWork } from '@/api/pelican'
+import { useAppStore } from '@/stores/app'
+import { extractApiErrorMessage } from '@/utils/apiError'
+
+const appStore = useAppStore()
+const settings = reactive<PelicanSettings>({ enabled: true, showcase_enabled: true, max_items: 40, retention_days: 30 })
+const plans = ref<PelicanPlan[]>([])
+const works = ref<PelicanWork[]>([])
+const groups = ref<Array<{ id: number; name: string; platform: string }>>([])
+const savingSettings = ref(false)
+const runningId = ref<number | null>(null)
+const showEditor = ref(false)
+const editingId = ref<number | null>(null)
+const savingPlan = ref(false)
+const form = reactive({
+  group_id: 0,
+  group_name: '',
+  model: '',
+  reasoning_effort: '',
+  prompt: '',
+  enabled: true,
+  interval_minutes: 360,
+  samples: 1,
+})
+
+async function loadAll() {
+  try {
+    const [cfg, planList, workList, groupList] = await Promise.all([
+      pelicanAdminAPI.getSettings(),
+      pelicanAdminAPI.listPlans(),
+      pelicanAdminAPI.listWorks(100),
+      adminAPI.groups.getAll().catch(() => []),
+    ])
+    Object.assign(settings, cfg)
+    plans.value = planList
+    works.value = workList
+    groups.value = (groupList || []).map((g: any) => ({ id: g.id, name: g.name, platform: g.platform }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '加载鹈鹕测智配置失败'))
+  }
+}
+async function loadWorks() {
+  try {
+    works.value = await pelicanAdminAPI.listWorks(100)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '加载作品失败'))
+  }
+}
+async function saveSettings() {
+  savingSettings.value = true
+  try {
+    const saved = await pelicanAdminAPI.updateSettings({ ...settings })
+    Object.assign(settings, saved)
+    appStore.showSuccess('展示设置已保存')
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '保存设置失败'))
+  } finally {
+    savingSettings.value = false
+  }
+}
+function openCreate() {
+  editingId.value = null
+  Object.assign(form, { group_id: 0, group_name: '', model: '', reasoning_effort: '', prompt: '', enabled: true, interval_minutes: 360, samples: 1 })
+  showEditor.value = true
+}
+function openEdit(plan: PelicanPlan) {
+  editingId.value = plan.id
+  Object.assign(form, {
+    group_id: plan.group_id,
+    group_name: plan.group_name,
+    model: plan.model,
+    reasoning_effort: plan.reasoning_effort,
+    prompt: plan.prompt,
+    enabled: plan.enabled,
+    interval_minutes: plan.interval_minutes,
+    samples: plan.samples,
+  })
+  showEditor.value = true
+}
+function syncGroupName() {
+  const g = groups.value.find((item) => item.id === Number(form.group_id))
+  form.group_name = g?.name || ''
+}
+async function savePlan() {
+  if (!form.group_id) {
+    appStore.showError('请选择分组')
+    return
+  }
+  savingPlan.value = true
+  try {
+    syncGroupName()
+    const payload = { ...form }
+    if (editingId.value) await pelicanAdminAPI.updatePlan(editingId.value, payload)
+    else await pelicanAdminAPI.createPlan(payload)
+    showEditor.value = false
+    plans.value = await pelicanAdminAPI.listPlans()
+    appStore.showSuccess('分组测试已保存')
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '保存分组测试失败'))
+  } finally {
+    savingPlan.value = false
+  }
+}
+async function removePlan(plan: PelicanPlan) {
+  if (!window.confirm(`删除分组测试「${plan.group_name || plan.group_id}」？`)) return
+  try {
+    await pelicanAdminAPI.deletePlan(plan.id)
+    plans.value = await pelicanAdminAPI.listPlans()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '删除失败'))
+  }
+}
+async function runPlan(plan: PelicanPlan) {
+  if (runningId.value != null) return
+  runningId.value = plan.id
+  try {
+    const res = await pelicanAdminAPI.runPlan(plan.id)
+    const ok = (res.works || []).filter((w) => w.status === 'success').length
+    const fail = (res.works || []).filter((w) => w.status !== 'success')
+    if (ok > 0) appStore.showSuccess(`已生成 ${ok} 份作品`)
+    if (fail.length) appStore.showError(fail[0]?.error_message || '部分作品生成失败')
+    plans.value = await pelicanAdminAPI.listPlans()
+    works.value = await pelicanAdminAPI.listWorks(100)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '运行失败'))
+  } finally {
+    runningId.value = null
+  }
+}
+async function removeWork(work: PelicanWork) {
+  if (!window.confirm('删除这件作品？')) return
+  try {
+    await pelicanAdminAPI.deleteWork(work.id)
+    works.value = works.value.filter((w) => w.id !== work.id)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '删除失败'))
+  }
+}
+function formatDuration(ms: number) {
+  if (!ms) return '—'
+  return ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`
+}
+function formatTime(value?: string) {
+  if (!value) return '—'
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return '—'
+  return d.toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
+}
+
+onMounted(loadAll)
+</script>
+
+<style scoped>
+.pelican-admin { color: #15243a; }
+:global(html.dark .pelican-admin) { color: #e2e8f0; }
+.pelican-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; border-radius: 22px; border: 1px solid #e0eaed; background: rgba(255,255,255,.8); padding: 20px 22px; box-shadow: 0 8px 24px rgba(39,76,90,.07); }
+:global(html.dark .pelican-head) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
+.pelican-kicker { font-size: 10px; font-weight: 800; letter-spacing: .18em; color: rgb(var(--c-primary-600, 13 148 136)); }
+:global(html.dark .pelican-kicker) { color: rgb(var(--c-primary-300, 94 234 212)); }
+.pelican-head h1 { margin: 6px 0 4px; font-size: 24px; font-weight: 800; color: #0f172a; }
+:global(html.dark .pelican-head h1) { color: #f8fafc; }
+.pelican-head p { margin: 0; color: #64748b; font-size: 13px; }
+.pelican-panel { overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.82); box-shadow: 0 8px 22px rgba(39,76,90,.06); }
+:global(html.dark .pelican-panel) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
+.pelican-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid #edf2f4; padding: 14px 20px; }
+:global(html.dark .pelican-panel-head) { border-color: rgba(148,163,184,.12); }
+.pelican-panel-head h2 { margin: 0; font-size: 15px; font-weight: 700; color: #0f172a; }
+:global(html.dark .pelican-panel-head h2) { color: #f8fafc; }
+.pelican-panel-head p { margin: 3px 0 0; font-size: 12px; color: #64748b; }
+.pelican-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #334155; }
+:global(html.dark .pelican-check) { color: #cbd5e1; }
+.pelican-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #475569; }
+:global(html.dark .pelican-field) { color: #cbd5e1; }
+.pelican-badge { display: inline-flex; align-items: center; border-radius: 6px; background: #eef2f4; padding: 3px 7px; color: #64748b; font-size: 10px; font-weight: 600; }
+:global(html.dark .pelican-badge) { background: rgba(148,163,184,.14); color: #cbd5e1; }
+.pelican-badge.ok { background: #dff7ea; color: #158557; }
+.pelican-badge.off { background: #fff0bd; color: #b35b12; }
+.works-card { overflow: hidden; border-radius: 14px; border: 1px solid #e3ebee; background: #fff; }
+:global(html.dark .works-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.72); }
+.works-preview { height: 150px; border-bottom: 1px solid #eef2f4; background: #fff; padding: 6px; }
+.works-preview iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.pelican-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(2,6,23,.65); padding: 18px; }
+.pelican-modal-card { width: min(680px, 100%); overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+:global(html.dark .pelican-modal-card) { background: #0b1220; color: #e2e8f0; }
+</style>
