@@ -859,7 +859,7 @@ func formatOfArtwork(content string) string {
 
 func normalizePelicanMaxTokens(v int) int {
 	if v <= 0 {
-		return 24576
+		return 8192
 	}
 	if v < 1024 {
 		return 1024

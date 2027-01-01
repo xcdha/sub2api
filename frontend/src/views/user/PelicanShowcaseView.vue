@@ -35,7 +35,7 @@
           <div v-for="item in selfTests.slice(0, 6)" :key="item.id" class="pelican-self-row">
             <div class="min-w-0 flex-1">
               <strong class="text-xs">{{ item.model }} · {{ item.group_name || `分组 #${item.group_id}` }}</strong>
-              <p class="mt-0.5 text-[11px] text-gray-500">{{ item.reasoning_effort || 'default' }} · {{ item.max_tokens || 24576 }} tokens · {{ formatTime(item.created_at) }} · 花费 ${{ Number(item.cost_usd || 0).toFixed(3) }}</p>
+              <p class="mt-0.5 text-[11px] text-gray-500">{{ item.reasoning_effort || 'default' }} · {{ item.max_tokens || 8192 }} tokens · {{ formatTime(item.created_at) }} · 花费 ${{ Number(item.cost_usd || 0).toFixed(3) }}</p>
               <p v-if="item.error_message" class="mt-0.5 text-[11px] text-red-500">{{ item.error_message }}</p>
             </div>
             <span class="pelican-self-status" :class="item.status">{{ selfStatusText(item.status) }}</span>
@@ -175,7 +175,7 @@ const selfTests = ref<PelicanSelfTest[]>([])
 const apiKeys = ref<Array<{ id: number; name: string; group_id: number; group?: { name?: string } }>>([])
 const showSelfDialog = ref(false)
 const submittingSelf = ref(false)
-const selfForm = reactive({ api_key_id: 0, model: '', reasoning_effort: '', max_tokens: 24576 })
+const selfForm = reactive({ api_key_id: 0, model: '', reasoning_effort: '', max_tokens: 8192 })
 let pollTimer: number | null = null
 
 const groupOptions = computed(() => [...new Set(works.value.map((w) => w.group_name).filter(Boolean))].sort())

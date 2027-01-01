@@ -100,7 +100,7 @@
                 <span class="pelican-badge">{{ plan.model || '默认模型' }}</span>
                 <span class="pelican-badge">{{ plan.interval_minutes }} 分钟</span>
                 <span class="pelican-badge">每次 {{ plan.samples }} 份</span>
-                <span class="pelican-badge">{{ plan.max_tokens || 24576 }} tokens</span>
+                <span class="pelican-badge">{{ plan.max_tokens || 8192 }} tokens</span>
                 <span class="pelican-badge">{{ plan.use_random_question ? '随机题库' : '固定提示词' }}</span>
               </div>
               <p class="mt-1.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">{{ plan.prompt }}</p>
@@ -250,7 +250,7 @@ const form = reactive({
   enabled: true,
   interval_minutes: 360,
   samples: 1,
-  max_tokens: 24576,
+  max_tokens: 8192,
   use_random_question: true,
 })
 
@@ -293,7 +293,7 @@ async function saveSettings() {
 }
 function openCreate() {
   editingId.value = null
-  Object.assign(form, { group_id: 0, group_name: '', model: '', reasoning_effort: '', prompt: '', enabled: true, interval_minutes: 360, samples: 1, max_tokens: 24576, use_random_question: true })
+  Object.assign(form, { group_id: 0, group_name: '', model: '', reasoning_effort: '', prompt: '', enabled: true, interval_minutes: 360, samples: 1, max_tokens: 8192, use_random_question: true })
   showEditor.value = true
 }
 function openEdit(plan: PelicanPlan) {
@@ -307,7 +307,7 @@ function openEdit(plan: PelicanPlan) {
     enabled: plan.enabled,
     interval_minutes: plan.interval_minutes,
     samples: plan.samples,
-    max_tokens: plan.max_tokens || 24576,
+    max_tokens: plan.max_tokens || 8192,
     use_random_question: plan.use_random_question ?? true,
   })
   showEditor.value = true
