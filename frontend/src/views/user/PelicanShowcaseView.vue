@@ -129,7 +129,7 @@
               </div>
               <button type="button" class="pelican-btn" @click="previewWork = null">关闭</button>
             </header>
-            <iframe :srcdoc="previewWork.content" sandbox="allow-scripts" class="h-[min(72vh,760px)] w-full" title="鹈鹕骑行作品大图"></iframe>
+            <iframe :srcdoc="previewWork.content" sandbox="allow-scripts" class="h-[min(82vh,820px)] w-full" title="鹈鹕骑行作品大图"></iframe>
           </div>
         </div>
       </Teleport>
@@ -276,11 +276,11 @@ onBeforeUnmount(stopPolling)
 :global(html.dark .pelican-hero p) { color: #94a3b8; }
 .pelican-btn, .pelican-select { display: inline-flex; height: 36px; align-items: center; gap: 6px; border-radius: 10px; border: 1px solid #dbe5e8; background: #fff; padding: 0 12px; color: #355267; font-size: 12px; }
 :global(html.dark .pelican-btn), :global(html.dark .pelican-select) { border-color: rgba(148,163,184,.18); background: rgba(255,255,255,.04); color: #cbd5e1; }
-.pelican-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 18px; }
+.pelican-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 20px; }
 .pelican-card { overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
 .pelican-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(39,76,90,.13); }
 :global(html.dark .pelican-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
-.pelican-preview { display: block; width: 100%; height: 220px; cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
+.pelican-preview { display: block; width: 100%; height: clamp(300px, 32vw, 380px); cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
 :global(html.dark .pelican-preview) { border-color: rgba(148,163,184,.12); background: #fff; }
 .pelican-preview iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
 .pelican-card-body { padding: 14px 16px 16px; }
