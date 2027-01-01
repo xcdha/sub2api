@@ -17,7 +17,7 @@
               : t('channelMonitorV2.admin.descriptionV2')
           }}
         </p>
-        <div class="mt-4 border-t border-gray-100 pt-4 dark:border-dark-700">
+        <div class="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-4 dark:border-dark-700">
           <div
             class="tabs inline-flex w-full max-w-xl flex-wrap sm:w-auto"
             role="tablist"
@@ -44,10 +44,24 @@
               {{ isV1Mode ? t('channelMonitorV2.admin.tabV1Active') : t('channelMonitorV2.admin.tabV1History') }}
             </button>
           </div>
+          <button
+            v-if="adminMonitorTab === 'v2'"
+            type="button"
+            class="btn btn-secondary btn-sm"
+            :aria-expanded="showV2Settings"
+            @click="showV2Settings = !showV2Settings"
+          >
+            <Icon name="cog" size="sm" />
+            {{ t('channelMonitorV2.settings.title') }}
+            <Icon name="chevronDown" size="xs" class="transition-transform" :class="showV2Settings ? 'rotate-180' : ''" />
+          </button>
         </div>
       </header>
 
-      <MonitorSettingsPanel v-if="adminMonitorTab === 'v2'" />
+      <template v-if="adminMonitorTab === 'v2'">
+        <MonitorSettingsPanel v-if="showV2Settings" />
+        <ChannelStatusV2View embedded />
+      </template>
 
       <TablePageLayout v-else>
       <template #filters>
@@ -200,12 +214,14 @@ import MonitorActionsCell from '@/components/admin/monitor/MonitorActionsCell.vu
 import { getPersistedPageSize } from '@/composables/usePersistedPageSize'
 import { useChannelMonitorFormat } from '@/composables/useChannelMonitorFormat'
 import MonitorSettingsPanel from '@/features/channel-monitor-v2/MonitorSettingsPanel.vue'
+import ChannelStatusV2View from '@/views/user/ChannelStatusV2View.vue'
 import { isChannelMonitorV1Mode } from '@/utils/featureFlags'
 
 const { t } = useI18n()
 const appStore = useAppStore()
 const isV1Mode = computed(() => isChannelMonitorV1Mode())
 const adminMonitorTab = ref<'v2' | 'legacy'>(isChannelMonitorV1Mode() ? 'legacy' : 'v2')
+const showV2Settings = ref(false)
 const {
   providerLabel,
   providerBadgeClass,
