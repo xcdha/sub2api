@@ -1,6 +1,33 @@
 /** Channel Monitor V2 (user + admin passive monitor UI) */
 export default {
   channelMonitorV2: {
+    cards: {
+      title: 'Channel Status',
+      passive: 'V2 passive usage · cache & availability',
+      availability: 'Availability',
+      sample: 'Requests sampled',
+      sampleUnit: '',
+      requests: 'Last {count} real requests',
+      noSamples: 'No samples yet',
+      past: 'PAST',
+      now: 'NOW',
+      updated: 'Updated {time}',
+      recent: 'Recent monitor history',
+      liveRate: 'Live rate',
+      groupRate: 'Group rate',
+      showCards: 'Card view',
+      showAnalytics: 'Detailed data',
+      all: 'All',
+      health: { healthy: 'Operational', warning: 'Watch', critical: 'Down', unknown: 'No samples' },
+      platforms: { claude: 'Claude', gpt: 'GPT', gemini: 'Gemini', grok: 'Grok', domestic: 'Domestic', other: 'Other' },
+      overallOk: 'OPERATIONAL',
+      overallDegraded: 'DEGRADED',
+      autoRefresh: 'Auto: {seconds}s',
+      refreshNow: 'Refresh now',
+      noMonitor: 'No monitors in this category',
+      noMonitorHint: 'Try another platform filter above.',
+      timeline: 'Real request health timeline'
+    },
     title: 'Channel Monitor',
     updating: 'Updating data',
     updatedTo: 'Updated to {time}',

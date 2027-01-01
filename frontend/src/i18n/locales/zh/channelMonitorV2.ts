@@ -1,6 +1,33 @@
 /** Channel Monitor V2 (user + admin passive monitor UI) */
 export default {
   channelMonitorV2: {
+    cards: {
+      title: '渠道状态',
+      passive: 'V2 被动用量 · 缓存率与可用率',
+      availability: '可用性',
+      sample: '请求样本',
+      sampleUnit: '次',
+      requests: '近 {count} 次真实请求',
+      noSamples: '暂无采样',
+      past: '过去',
+      now: '现在',
+      updated: '{time} 更新',
+      recent: '最近监控记录',
+      liveRate: '实时倍率',
+      groupRate: '分组倍率',
+      showCards: '卡片视图',
+      showAnalytics: '详细数据',
+      all: '全部',
+      health: { healthy: '正常', warning: '观察', critical: '异常', unknown: '暂无样本' },
+      platforms: { claude: 'Claude', gpt: 'GPT', gemini: 'Gemini', grok: 'Grok', domestic: '国产模型', other: '其他' },
+      overallOk: 'OPERATIONAL',
+      overallDegraded: 'DEGRADED',
+      autoRefresh: '自动刷新: {seconds}s',
+      refreshNow: '立即刷新',
+      noMonitor: '这个分类暂时没有监控',
+      noMonitorHint: '调整上方平台筛选后再查看。',
+      timeline: '真实请求健康状态时间线'
+    },
     title: '渠道监控',
     updating: '正在更新数据',
     updatedTo: '更新至 {time}',

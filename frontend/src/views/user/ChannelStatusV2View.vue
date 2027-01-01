@@ -43,15 +43,25 @@
               </span>
             </div>
           </div>
-          <button
-            class="btn btn-secondary btn-icon flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
-            type="button"
-            :title="t('common.refresh')"
-            :disabled="loading"
-            @click="reload(false)"
-          >
-            <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
-          </button>
+          <div class="flex items-center gap-2">
+            <button
+              type="button"
+              class="btn btn-secondary btn-sm"
+              data-testid="monitor-layout-toggle"
+              @click="cardsView = !cardsView"
+            >
+              {{ t(cardsView ? 'channelMonitorV2.cards.showAnalytics' : 'channelMonitorV2.cards.showCards') }}
+            </button>
+            <button
+              class="btn btn-secondary btn-icon flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-500 hover:bg-gray-200 dark:bg-dark-700 dark:text-gray-400 dark:hover:bg-dark-600"
+              type="button"
+              :title="t('common.refresh')"
+              :disabled="loading"
+              @click="reload(false)"
+            >
+              <Icon name="refresh" size="sm" :class="loading ? 'animate-spin' : ''" />
+            </button>
+          </div>
         </header>
 
         <!-- First-upgrade silent backfill: show until 30d product window is covered -->
@@ -107,7 +117,7 @@
               {{ option.label }}
             </button>
           </div>
-
+          <template v-if="!cardsView">
           <span class="mx-0.5 hidden h-5 w-px shrink-0 bg-gray-200 dark:bg-dark-700 sm:block" aria-hidden="true"></span>
 
           <FilterMultiSelect
@@ -190,9 +200,19 @@
               {{ option.label }}
             </button>
           </div>
+          </template>
         </div>
       </section>
 
+      <MonitorStatusCards
+        v-if="cardsView"
+        :items="matrix?.items || []"
+        :coverage="matrix?.coverage || snapshot?.coverage"
+        :loading="loading"
+        :range-label="rangeLabel"
+        :group-rates="groupRates"
+      />
+      <template v-else>
       <!-- Overview KPI: success · TTFT · tokens/s(optional) · cache · (+ RPM when throughput visible) -->
       <section
         v-if="snapshot"
@@ -453,6 +473,7 @@
           </div>
         </div>
       </section>
+      </template>
     </div>
   </component>
 </template>
@@ -470,6 +491,8 @@ import MetricCell from '@/features/channel-monitor-v2/MetricCell.vue'
 import MonitorRankBadge from '@/features/channel-monitor-v2/MonitorRankBadge.vue'
 import MonitorTrendChart from '@/features/channel-monitor-v2/MonitorTrendChart.vue'
 import RelayPulseMatrix from '@/features/channel-monitor-v2/RelayPulseMatrix.vue'
+import MonitorStatusCards from '@/features/channel-monitor-v2/MonitorStatusCards.vue'
+import userGroupsAPI from '@/api/groups'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -566,6 +589,8 @@ const userRows = ref<MonitorUserRow[]>([])
 const loading = ref(false)
 const tabLoading = ref(false)
 const refreshing = ref(false)
+const cardsView = ref(true)
+const groupRates = ref<Record<number, number>>({})
 const expandedErrors = ref(new Set<string>())
 let controller: AbortController | null = null
 let sequence = 0
@@ -654,10 +679,16 @@ const bootstrapPercent = computed(() => {
   if (typeof raw !== 'number' || Number.isNaN(raw)) return 0
   return Math.min(100, Math.max(0, Math.round(raw)))
 })
+const effectiveMatrixGroupBy = computed<MonitorMatrixGroupBy>(() =>
+  cardsView.value ? 'platform_group' : matrixGroupBy.value,
+)
+const rangeLabel = computed(() =>
+  ranges.value.find((item) => item.value === filter.value.range)?.label || filter.value.range,
+)
 const matrixRows = computed(() => {
   const items = matrix.value?.items || []
   // platform_group views should only show real groups, never bare platform placeholders.
-  if (matrixGroupBy.value === 'platform_group' || matrixGroupBy.value === 'platform_group_model') {
+  if (effectiveMatrixGroupBy.value === 'platform_group' || effectiveMatrixGroupBy.value === 'platform_group_model') {
     return items.filter((row) => row.group_id != null && Number(row.group_id) > 0)
   }
   return items
@@ -721,7 +752,7 @@ async function loadDimensions(signal?: AbortSignal, id = sequence) {
 async function loadMetrics(signal?: AbortSignal, id = sequence) {
   const [nextSnapshot, nextMatrix] = await Promise.all([
     api.getSnapshot(filter.value, isAdmin.value, signal),
-    api.getMatrix(filter.value, matrixGroupBy.value, isAdmin.value, signal),
+    api.getMatrix(filter.value, effectiveMatrixGroupBy.value, isAdmin.value, signal),
   ])
   if (id !== sequence) return
   snapshot.value = nextSnapshot
@@ -915,6 +946,9 @@ watch(matrixGroupBy, () => {
   syncQuery()
   void reloadMetricsOnly(true)
 })
+watch(cardsView, () => {
+  void reloadMetricsOnly(false)
+})
 watch(healthMode, syncQuery)
 watch(trendView, syncQuery)
 watch(activeTab, () => {
@@ -926,7 +960,15 @@ watch(showUserRanking, (allowed) => {
     activeTab.value = 'models'
   }
 })
-onMounted(() => void reload(false))
+onMounted(() => {
+  void reload(false)
+  void userGroupsAPI
+    .getUserGroupRates()
+    .then((rates) => {
+      groupRates.value = rates || {}
+    })
+    .catch(() => {})
+})
 onBeforeUnmount(() => {
   controller?.abort()
   if (autoRefreshTimer) window.clearInterval(autoRefreshTimer)
