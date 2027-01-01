@@ -24,23 +24,23 @@
           </button>
         </div>
         <div class="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
-          <label class="pelican-check">
-            <input v-model="settings.enabled" type="checkbox" />
+          <div class="pelican-switch-row">
             <span>鹈鹕测智总开关</span>
-          </label>
-          <label class="pelican-check">
-            <input v-model="settings.showcase_enabled" type="checkbox" />
+            <Toggle v-model="settings.enabled" />
+          </div>
+          <div class="pelican-switch-row">
             <span>开放用户侧边栏与展示页</span>
-          </label>
-          <label class="pelican-check">
-            <input v-model="settings.allow_api_access" type="checkbox" />
+            <Toggle v-model="settings.showcase_enabled" />
+          </div>
+          <div class="pelican-switch-row">
             <span>允许 API Key 读取作品</span>
-          </label>
-          <label class="pelican-check">
-            <input v-model="settings.self_test_fixed_price_enabled" type="checkbox" />
-            <span>固定金额扣费（关闭=按实际 Token 扣费）</span>
-          </label>
-          <label class="pelican-field">
+            <Toggle v-model="settings.allow_api_access" />
+          </div>
+          <div class="pelican-switch-row">
+            <span>固定金额扣费<span class="block text-[10px] font-normal text-gray-400">关闭=按实际 Token 扣费</span></span>
+            <Toggle v-model="settings.self_test_fixed_price_enabled" />
+          </div>
+          <label v-if="settings.self_test_fixed_price_enabled" class="pelican-field">
             <span>固定单价（USD/次）</span>
             <input v-model.number="settings.self_test_price_usd" type="number" min="0" step="0.001" class="input" />
           </label>
@@ -195,15 +195,15 @@
                     <option :value="24576">24576 tokens</option>
                   </select>
                 </label>
-                <label class="pelican-check mt-6">
-                  <input v-model="form.enabled" type="checkbox" />
+                <div class="pelican-switch-row mt-6 bg-transparent !border-0 !px-0">
                   <span>启用自动运行</span>
-                </label>
+                  <Toggle v-model="form.enabled" />
+                </div>
               </div>
-              <label class="pelican-check">
-                <input v-model="form.use_random_question" type="checkbox" />
-                <span>每轮从随机题库抽题（关闭时使用下方固定提示词）</span>
-              </label>
+              <div class="pelican-switch-row">
+                <span>每轮从随机题库抽题<span class="block text-[10px] font-normal text-gray-400">关闭时使用下方固定提示词</span></span>
+                <Toggle v-model="form.use_random_question" />
+              </div>
               <label class="pelican-field">
                 <span>提示词</span>
                 <textarea v-model="form.prompt" rows="5" class="input font-mono text-xs" placeholder="留空使用默认鹈鹕骑行提示词"></textarea>
@@ -227,6 +227,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
+import Toggle from '@/components/common/Toggle.vue'
 import adminAPI from '@/api/admin'
 import { pelicanAdminAPI, type PelicanPlan, type PelicanQuestion, type PelicanSettings, type PelicanWork } from '@/api/pelican'
 import { useAppStore } from '@/stores/app'
@@ -434,6 +435,8 @@ onMounted(loadAll)
 :global(html.dark .pelican-panel-head h2) { color: #f8fafc; }
 .pelican-panel-head p { margin: 3px 0 0; font-size: 12px; color: #64748b; }
 .pelican-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #334155; }
+.pelican-switch-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-radius: 12px; border: 1px solid #e8eef0; background: #fbfdfd; padding: 8px 12px; font-size: 12px; font-weight: 600; color: #334155; }
+:global(html.dark .pelican-switch-row) { border-color: rgba(148,163,184,.16); background: rgba(255,255,255,.03); color: #cbd5e1; }
 :global(html.dark .pelican-check) { color: #cbd5e1; }
 .pelican-field { display: flex; flex-direction: column; gap: 5px; font-size: 12px; color: #475569; }
 :global(html.dark .pelican-field) { color: #cbd5e1; }
