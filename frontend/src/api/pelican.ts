@@ -70,7 +70,7 @@ export const pelicanAdminAPI = {
     await apiClient.delete(`/admin/pelican-tests/plans/${id}`)
   },
   async runPlan(id: number): Promise<{ works: PelicanWork[] }> {
-    const { data } = await apiClient.post(`/admin/pelican-tests/plans/${id}/run`)
+    const { data } = await apiClient.post(`/admin/pelican-tests/plans/${id}/run`, null, { timeout: 240000 })
     return data
   },
   async listWorks(limit = 100): Promise<PelicanWork[]> {
