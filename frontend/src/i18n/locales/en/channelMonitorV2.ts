@@ -6,7 +6,7 @@ export default {
       passive: 'V2 passive usage · cache & availability',
       availability: 'Availability',
       sample: 'Requests sampled',
-      sampleUnit: '',
+      sampleUnit: 'samples',
       requests: 'Last {count} real requests',
       noSamples: 'No samples yet',
       past: 'PAST',
