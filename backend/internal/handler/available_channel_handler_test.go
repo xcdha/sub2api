@@ -271,3 +271,21 @@ func TestBuildPlatformSections_CompositeWithoutModelsKeepsEmptyCompositeSection(
 	require.Len(t, sections[0].Groups, 1)
 	require.Empty(t, sections[0].SupportedModels)
 }
+
+func TestSanitizeUserAvailableChannelText_RemovesUpstreamProviderName(t *testing.T) {
+	name, desc := sanitizeUserAvailableChannelText(
+		"NikoAPI 国模-企业级线路 价格",
+		"NikoAPI 国模-企业级线路 模型价格",
+		[]userAvailableGroup{{Name: "国模-企业级线路"}},
+	)
+	require.Equal(t, "国模-企业级线路 价格", name)
+	require.Equal(t, "国模-企业级线路 模型价格", desc)
+
+	name, desc = sanitizeUserAvailableChannelText(
+		"芝士 Kiro企业 价格",
+		"芝士 Kiro企业 模型价格",
+		[]userAvailableGroup{{Name: "Claude 正价Kiro企业分组-稳定不降智"}},
+	)
+	require.Equal(t, "Kiro企业 价格", name)
+	require.Equal(t, "Kiro企业 模型价格", desc)
+}

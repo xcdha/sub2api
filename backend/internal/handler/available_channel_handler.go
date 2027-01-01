@@ -2,6 +2,7 @@ package handler
 
 import (
 	"sort"
+	"strings"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/response"
 	"github.com/Wei-Shaw/sub2api/internal/server/middleware"
@@ -174,14 +175,66 @@ func (h *AvailableChannelHandler) List(c *gin.Context) {
 		if len(sections) == 0 {
 			continue
 		}
+		publicName, publicDescription := sanitizeUserAvailableChannelText(ch.Name, ch.Description, visibleGroups)
 		out = append(out, userAvailableChannel{
-			Name:        ch.Name,
-			Description: ch.Description,
+			Name:        publicName,
+			Description: publicDescription,
 			Platforms:   sections,
 		})
 	}
 
 	response.Success(c, out)
+}
+
+// publicChannelProviderMarkers 仅用于用户侧“可用渠道”展示脱敏，管理端仍保留真实渠道名。
+var publicChannelProviderMarkers = []string{
+	"NikoAPI", "API BASIS", "APIBasis", "MiloRouter", "奇美拉", "波比", "芝士",
+}
+
+// sanitizeUserAvailableChannelText 去掉渠道名/描述中的上游渠道商品牌。
+// 优先以用户可见分组名作为起点截断，再兜底清理常见上游商标记。
+func sanitizeUserAvailableChannelText(name, description string, groups []userAvailableGroup) (string, string) {
+	names := make([]string, 0, len(groups))
+	for i := range groups {
+		if n := strings.TrimSpace(groups[i].Name); n != "" {
+			names = append(names, n)
+		}
+	}
+	stripBeforeGroup := func(value string) string {
+		value = strings.TrimSpace(value)
+		if value == "" || len(names) == 0 {
+			return value
+		}
+		lower := strings.ToLower(value)
+		best := -1
+		for _, n := range names {
+			if idx := strings.Index(lower, strings.ToLower(n)); idx >= 0 && (best == -1 || idx < best) {
+				best = idx
+			}
+		}
+		if best > 0 {
+			value = strings.TrimSpace(value[best:])
+		}
+		return value
+	}
+	removeMarkers := func(value string) string {
+		for _, marker := range publicChannelProviderMarkers {
+			for {
+				idx := strings.Index(strings.ToLower(value), strings.ToLower(marker))
+				if idx < 0 {
+					break
+				}
+				value = value[:idx] + value[idx+len(marker):]
+			}
+		}
+		return strings.Join(strings.Fields(value), " ")
+	}
+	publicName := removeMarkers(stripBeforeGroup(name))
+	publicDescription := removeMarkers(stripBeforeGroup(description))
+	if publicName == "" {
+		publicName = "可用线路"
+	}
+	return publicName, publicDescription
 }
 
 // localizeUserAvailableGroups 把分组名称就地换成请求首选语言的版本。
