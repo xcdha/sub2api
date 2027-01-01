@@ -419,7 +419,7 @@ onMounted(() => {
   font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   transition: background-color .25s ease, color .25s ease;
 }
-:global(html.dark) .lg-home {
+:global(html.dark .lg-home) {
   --lg-bg: #060913;
   --lg-text: #f8fafc;
   --lg-strong: #f8fafc;
@@ -512,8 +512,8 @@ onMounted(() => {
 .lg-result-chip b { font-size: 10px; color: var(--lg-soft); }
 .lg-result-ok { border-color: rgba(52,211,153,.25); background: rgba(16,185,129,.1); color: #059669; }
 .lg-result-ok b { color: #047857; }
-:global(html.dark) .lg-result-ok { color: #6ee7b7; }
-:global(html.dark) .lg-result-ok b { color: #a7f3d0; }
+:global(html.dark .lg-result-ok) { color: #6ee7b7; }
+:global(html.dark .lg-result-ok b) { color: #a7f3d0; }
 .lg-route-bottom { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--lg-border); }
 .lg-meter { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px; font-size: 9px; color: var(--lg-muted); }
 .lg-meter span { text-transform: uppercase; letter-spacing: .08em; }
