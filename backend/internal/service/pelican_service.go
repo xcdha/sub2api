@@ -143,6 +143,17 @@ func (s *PelicanService) UpdateSettings(ctx context.Context, cfg PelicanSettings
 		cfg.Enabled, cfg.ShowcaseEnabled, cfg.AllowAPIAccess, cfg.MaxItems, cfg.RetentionDays, cfg.SelfTestPriceUSD); err != nil {
 		return nil, fmt.Errorf("update pelican settings: %w", err)
 	}
+	// 同步公开设置，用户侧边栏据此显隐。
+	enabled := "false"
+	if cfg.Enabled {
+		enabled = "true"
+	}
+	sidebar := "false"
+	if cfg.Enabled && cfg.ShowcaseEnabled {
+		sidebar = "true"
+	}
+	_, _ = s.db.ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('pelican_enabled', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, enabled)
+	_, _ = s.db.ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('pelican_sidebar_enabled', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, sidebar)
 	return s.GetSettings(ctx)
 }
 

@@ -359,6 +359,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		SettingKeyChannelMonitorShowQuota,
 		SettingKeyChannelMonitorHideUserRanking,
 		SettingKeyAvailableChannelsEnabled,
+		"pelican_enabled",
+		"pelican_sidebar_enabled",
 		SettingKeySubscriptionEnabled,
 		SettingKeyPurchasesEnabled,
 		SettingKeyMySubscriptionsVisible,
@@ -494,6 +496,8 @@ func (s *SettingService) GetPublicSettings(ctx context.Context) (*PublicSettings
 		ChannelMonitorShowQuota:              settings[SettingKeyChannelMonitorShowQuota] == "true",
 		ChannelMonitorHideUserRanking:        isTrueSettingValue(settings[SettingKeyChannelMonitorHideUserRanking]),
 
+		PelicanEnabled:           settings["pelican_enabled"] == "true",
+		PelicanSidebarEnabled:    settings["pelican_sidebar_enabled"] == "true",
 		AvailableChannelsEnabled: settings[SettingKeyAvailableChannelsEnabled] == "true",
 
 		SubscriptionEnabled:    !isFalseSettingValue(settings[SettingKeySubscriptionEnabled]),
@@ -778,6 +782,8 @@ type PublicSettingsInjectionPayload struct {
 	// from non-admin channel-monitor v2 viewers; default false (visible).
 	ChannelMonitorHideUserRanking bool `json:"channel_monitor_hide_user_ranking"`
 	ChannelMonitorShowQuota       bool `json:"channel_monitor_show_quota"`
+	PelicanEnabled                bool `json:"pelican_enabled"`
+	PelicanSidebarEnabled         bool `json:"pelican_sidebar_enabled"`
 	AvailableChannelsEnabled      bool `json:"available_channels_enabled"`
 	SubscriptionEnabled           bool `json:"subscription_enabled"`
 	PurchasesEnabled              bool `json:"purchases_enabled"`

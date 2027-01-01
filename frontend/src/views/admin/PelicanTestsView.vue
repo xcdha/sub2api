@@ -17,7 +17,7 @@
         <div class="pelican-panel-head">
           <div>
             <h2>展示设置</h2>
-            <p>控制用户端页面开关、作品数量和自动清理。</p>
+            <p>总开关关闭后停止定时生成、用户自测、展示与 API；关闭「用户侧边栏与展示页」后用户侧边栏入口隐藏，作品不再对外展示。</p>
           </div>
           <button type="button" class="btn btn-primary btn-sm" :disabled="savingSettings" @click="saveSettings">
             {{ savingSettings ? '保存中…' : '保存设置' }}
@@ -26,11 +26,11 @@
         <div class="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <label class="pelican-check">
             <input v-model="settings.enabled" type="checkbox" />
-            <span>启用测智任务</span>
+            <span>鹈鹕测智总开关</span>
           </label>
           <label class="pelican-check">
             <input v-model="settings.showcase_enabled" type="checkbox" />
-            <span>开放用户展示页</span>
+            <span>开放用户侧边栏与展示页</span>
           </label>
           <label class="pelican-check">
             <input v-model="settings.allow_api_access" type="checkbox" />

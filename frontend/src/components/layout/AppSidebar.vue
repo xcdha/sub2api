@@ -730,6 +730,7 @@ const ChevronDownIcon = {
 // which handles the opt-in vs opt-out fallback when settings haven't loaded
 // yet. Admin-only flags (not in public settings) stay inline below.
 const flagChannelMonitor = makeSidebarFlag(FeatureFlags.channelMonitor)
+const flagPelican = () => appStore.cachedPublicSettings?.pelican_enabled === true && appStore.cachedPublicSettings?.pelican_sidebar_enabled === true
 const flagPurchase = () => canPurchase(appStore.cachedPublicSettings)
 const flagOrderHistory = makeSidebarFlag(FeatureFlags.myOrders)
 const flagMySubscriptions = makeSidebarFlag(FeatureFlags.mySubscriptions)
@@ -762,7 +763,7 @@ function channelNavItems(): NavItem[] {
   return [
     { path: '/available-channels', label: t('nav.availableChannels'), icon: ChannelIcon, featureFlag: flagAvailableChannels },
     { path: '/monitor', label: t('nav.channelStatus'), icon: SignalIcon, featureFlag: flagChannelMonitor },
-    { path: '/pelican', label: t('nav.pelican'), icon: ChartIcon },
+    { path: '/pelican', label: t('nav.pelican'), icon: ChartIcon, featureFlag: flagPelican },
   ]
 }
 
