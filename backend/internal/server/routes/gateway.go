@@ -59,6 +59,14 @@ func RegisterGatewayRoutes(
 	compositeTarget := compositeTargetPlatformMiddleware(compositeResolver, videoReadEnabled)
 	compositeGeminiTarget := compositeGeminiTargetPlatformMiddleware(compositeResolver)
 
+	// API Key 只读访问鹈鹕测智作品（不调用模型、不扣费）
+	publicPelican := r.Group("/api/v1/public/pelican-showcase")
+	publicPelican.Use(gin.HandlerFunc(apiKeyAuth))
+	{
+		publicPelican.GET("", h.Pelican.PublicList)
+		publicPelican.GET("/:id", h.Pelican.PublicGet)
+	}
+
 	// 未分组 Key 拦截中间件（按协议格式区分错误响应）
 	requireGroupAnthropic := middleware.RequireGroupAssignment(settingService, middleware.AnthropicErrorWriter)
 	requireGroupGoogle := middleware.RequireGroupAssignment(settingService, middleware.GoogleErrorWriter)

@@ -3,8 +3,10 @@ import { apiClient } from './client'
 export interface PelicanSettings {
   enabled: boolean
   showcase_enabled: boolean
+  allow_api_access: boolean
   max_items: number
   retention_days: number
+  self_test_price_usd: number
 }
 
 export interface PelicanPlan {
@@ -17,6 +19,7 @@ export interface PelicanPlan {
   enabled: boolean
   interval_minutes: number
   samples: number
+  use_random_question: boolean
   next_run_at?: string
   last_run_at?: string
   created_at: string
@@ -36,7 +39,33 @@ export interface PelicanWork {
   status: string
   duration_ms: number
   error_message?: string
+  source?: string
   created_at: string
+}
+
+export interface PelicanQuestion {
+  id: number
+  prompt: string
+  criteria: string
+  enabled: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface PelicanSelfTest {
+  id: number
+  user_id: number
+  group_id: number
+  group_name: string
+  model: string
+  reasoning_effort: string
+  prompt: string
+  status: string
+  work_id?: number
+  cost_usd: number
+  error_message: string
+  created_at: string
+  updated_at: string
 }
 
 export interface PelicanShowcaseResponse {
@@ -79,12 +108,31 @@ export const pelicanAdminAPI = {
   },
   async deleteWork(id: number): Promise<void> {
     await apiClient.delete(`/admin/pelican-tests/works/${id}`)
+  },
+  async listQuestions(): Promise<PelicanQuestion[]> {
+    const { data } = await apiClient.get('/admin/pelican-tests/questions')
+    return data
+  },
+  async createQuestion(prompt: string, criteria: string): Promise<PelicanQuestion> {
+    const { data } = await apiClient.post('/admin/pelican-tests/questions', { prompt, criteria })
+    return data
+  },
+  async deleteQuestion(id: number): Promise<void> {
+    await apiClient.delete(`/admin/pelican-tests/questions/${id}`)
   }
 }
 
 export const pelicanAPI = {
   async getShowcase(): Promise<PelicanShowcaseResponse> {
     const { data } = await apiClient.get('/pelican/showcase')
+    return data
+  },
+  async listSelfTests(): Promise<PelicanSelfTest[]> {
+    const { data } = await apiClient.get('/pelican/self-tests')
+    return data
+  },
+  async createSelfTest(payload: { group_id: number; model: string; reasoning_effort: string }): Promise<PelicanSelfTest> {
+    const { data } = await apiClient.post('/pelican/self-tests', payload)
     return data
   }
 }

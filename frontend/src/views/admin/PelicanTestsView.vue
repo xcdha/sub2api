@@ -23,7 +23,7 @@
             {{ savingSettings ? '保存中…' : '保存设置' }}
           </button>
         </div>
-        <div class="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           <label class="pelican-check">
             <input v-model="settings.enabled" type="checkbox" />
             <span>启用测智任务</span>
@@ -31,6 +31,14 @@
           <label class="pelican-check">
             <input v-model="settings.showcase_enabled" type="checkbox" />
             <span>开放用户展示页</span>
+          </label>
+          <label class="pelican-check">
+            <input v-model="settings.allow_api_access" type="checkbox" />
+            <span>允许 API Key 读取作品</span>
+          </label>
+          <label class="pelican-field">
+            <span>自测单价（USD/次）</span>
+            <input v-model.number="settings.self_test_price_usd" type="number" min="0" step="0.001" class="input" />
           </label>
           <label class="pelican-field">
             <span>每组最多保留（张）</span>
@@ -40,6 +48,38 @@
             <span>作品保留天数</span>
             <input v-model.number="settings.retention_days" type="number" min="1" max="180" class="input" />
           </label>
+        </div>
+        <div class="border-t border-gray-100 px-5 py-3 text-xs text-gray-500 dark:border-dark-700">
+          API Key 只读接口：<code>GET /api/v1/public/pelican-showcase</code> 与 <code>GET /api/v1/public/pelican-showcase/:id</code>（不调用模型、不扣费）
+        </div>
+      </section>
+
+      <section class="pelican-panel">
+        <div class="pelican-panel-head">
+          <div>
+            <h2>随机题库</h2>
+            <p>分组测试启用「随机题库」时，每轮随机抽取一题；作品会保存当时题面快照。留空题库时使用默认鹈鹕骑行题。</p>
+          </div>
+          <span class="pelican-badge">{{ questions.length }} 道题</span>
+        </div>
+        <div class="space-y-3 p-5">
+          <div class="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
+            <textarea v-model="newQuestion.prompt" rows="2" class="input text-xs" placeholder="新题目提示词，例如：使用内联 SVG 绘制鹈鹕在雨天骑自行车"></textarea>
+            <textarea v-model="newQuestion.criteria" rows="2" class="input text-xs" placeholder="人工复核标准（选填，每行一条）"></textarea>
+            <button type="button" class="btn btn-primary btn-sm self-start" :disabled="addingQuestion" @click="addQuestion">
+              {{ addingQuestion ? '添加中…' : '添加题目' }}
+            </button>
+          </div>
+          <div v-if="questions.length" class="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
+            <div v-for="q in questions" :key="q.id" class="flex items-start justify-between gap-3 px-3 py-2.5">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-gray-800 dark:text-gray-100">{{ q.prompt }}</p>
+                <p v-if="q.criteria" class="mt-1 whitespace-pre-wrap text-[11px] text-gray-400">{{ q.criteria }}</p>
+              </div>
+              <button type="button" class="shrink-0 text-[11px] text-red-500 hover:underline" @click="removeQuestion(q)">删除</button>
+            </div>
+          </div>
+          <p v-else class="text-center text-xs text-gray-500">题库为空，当前使用默认鹈鹕骑行题。</p>
         </div>
       </section>
 
@@ -60,6 +100,7 @@
                 <span class="pelican-badge">{{ plan.model || '默认模型' }}</span>
                 <span class="pelican-badge">{{ plan.interval_minutes }} 分钟</span>
                 <span class="pelican-badge">每次 {{ plan.samples }} 份</span>
+                <span class="pelican-badge">{{ plan.use_random_question ? '随机题库' : '固定提示词' }}</span>
               </div>
               <p class="mt-1.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">{{ plan.prompt }}</p>
               <p class="mt-1 text-[11px] text-gray-400">最近运行：{{ formatTime(plan.last_run_at) }} · 下次：{{ formatTime(plan.next_run_at) }}</p>
@@ -94,7 +135,7 @@
                 <strong class="truncate text-xs">{{ work.model }}</strong>
                 <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeWork(work)">删除</button>
               </div>
-              <p class="mt-1 truncate text-[11px] text-gray-500">{{ work.group_name }} · {{ work.reasoning_effort || 'default' }} · {{ formatDuration(work.duration_ms) }}</p>
+              <p class="mt-1 truncate text-[11px] text-gray-500">{{ work.source === 'self' ? '用户自测' : '站方测试' }} · {{ work.group_name }} · {{ work.reasoning_effort || 'default' }} · {{ formatDuration(work.duration_ms) }}</p>
               <p class="text-[10px] text-gray-400">{{ formatTime(work.created_at) }}</p>
             </div>
           </article>
@@ -140,6 +181,10 @@
                   <span>启用自动运行</span>
                 </label>
               </div>
+              <label class="pelican-check">
+                <input v-model="form.use_random_question" type="checkbox" />
+                <span>每轮从随机题库抽题（关闭时使用下方固定提示词）</span>
+              </label>
               <label class="pelican-field">
                 <span>提示词</span>
                 <textarea v-model="form.prompt" rows="5" class="input font-mono text-xs" placeholder="留空使用默认鹈鹕骑行提示词"></textarea>
@@ -164,12 +209,15 @@ import { onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import adminAPI from '@/api/admin'
-import { pelicanAdminAPI, type PelicanPlan, type PelicanSettings, type PelicanWork } from '@/api/pelican'
+import { pelicanAdminAPI, type PelicanPlan, type PelicanQuestion, type PelicanSettings, type PelicanWork } from '@/api/pelican'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
 const appStore = useAppStore()
-const settings = reactive<PelicanSettings>({ enabled: true, showcase_enabled: true, max_items: 40, retention_days: 30 })
+const settings = reactive<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05 })
+const questions = ref<PelicanQuestion[]>([])
+const newQuestion = reactive({ prompt: '', criteria: '' })
+const addingQuestion = ref(false)
 const plans = ref<PelicanPlan[]>([])
 const works = ref<PelicanWork[]>([])
 const groups = ref<Array<{ id: number; name: string; platform: string }>>([])
@@ -187,19 +235,22 @@ const form = reactive({
   enabled: true,
   interval_minutes: 360,
   samples: 1,
+  use_random_question: true,
 })
 
 async function loadAll() {
   try {
-    const [cfg, planList, workList, groupList] = await Promise.all([
+    const [cfg, planList, workList, groupList, questionList] = await Promise.all([
       pelicanAdminAPI.getSettings(),
       pelicanAdminAPI.listPlans(),
       pelicanAdminAPI.listWorks(100),
       adminAPI.groups.getAll().catch(() => []),
+      pelicanAdminAPI.listQuestions().catch(() => []),
     ])
     Object.assign(settings, cfg)
     plans.value = planList
     works.value = workList
+    questions.value = questionList
     groups.value = (groupList || []).map((g: any) => ({ id: g.id, name: g.name, platform: g.platform }))
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '加载鹈鹕测智配置失败'))
@@ -226,7 +277,7 @@ async function saveSettings() {
 }
 function openCreate() {
   editingId.value = null
-  Object.assign(form, { group_id: 0, group_name: '', model: '', reasoning_effort: '', prompt: '', enabled: true, interval_minutes: 360, samples: 1 })
+  Object.assign(form, { group_id: 0, group_name: '', model: '', reasoning_effort: '', prompt: '', enabled: true, interval_minutes: 360, samples: 1, use_random_question: true })
   showEditor.value = true
 }
 function openEdit(plan: PelicanPlan) {
@@ -240,6 +291,7 @@ function openEdit(plan: PelicanPlan) {
     enabled: plan.enabled,
     interval_minutes: plan.interval_minutes,
     samples: plan.samples,
+    use_random_question: plan.use_random_question ?? true,
   })
   showEditor.value = true
 }
@@ -298,6 +350,33 @@ async function removeWork(work: PelicanWork) {
   try {
     await pelicanAdminAPI.deleteWork(work.id)
     works.value = works.value.filter((w) => w.id !== work.id)
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '删除失败'))
+  }
+}
+async function addQuestion() {
+  if (!newQuestion.prompt.trim()) {
+    appStore.showError('请填写题目提示词')
+    return
+  }
+  addingQuestion.value = true
+  try {
+    const q = await pelicanAdminAPI.createQuestion(newQuestion.prompt.trim(), newQuestion.criteria.trim())
+    questions.value.unshift(q)
+    newQuestion.prompt = ''
+    newQuestion.criteria = ''
+    appStore.showSuccess('题目已添加')
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '添加题目失败'))
+  } finally {
+    addingQuestion.value = false
+  }
+}
+async function removeQuestion(q: PelicanQuestion) {
+  if (!window.confirm('从题库删除这道题？')) return
+  try {
+    await pelicanAdminAPI.deleteQuestion(q.id)
+    questions.value = questions.value.filter((item) => item.id !== q.id)
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '删除失败'))
   }

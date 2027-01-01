@@ -20,26 +20,54 @@ import (
 const defaultPelicanPrompt = "Generate a complete, self-contained animated SVG or HTML+SVG scene of a pelican riding a bicycle. Make the wheels rotate, pedals turn, legs follow the pedals, and keep the frame fixed. Return only the complete HTML or SVG document in a single code block."
 
 type PelicanSettings struct {
-	Enabled         bool `json:"enabled"`
-	ShowcaseEnabled bool `json:"showcase_enabled"`
-	MaxItems        int  `json:"max_items"`
-	RetentionDays   int  `json:"retention_days"`
+	Enabled          bool    `json:"enabled"`
+	ShowcaseEnabled  bool    `json:"showcase_enabled"`
+	AllowAPIAccess   bool    `json:"allow_api_access"`
+	MaxItems         int     `json:"max_items"`
+	RetentionDays    int     `json:"retention_days"`
+	SelfTestPriceUSD float64 `json:"self_test_price_usd"`
+}
+
+type PelicanQuestion struct {
+	ID        int64     `json:"id"`
+	Prompt    string    `json:"prompt"`
+	Criteria  string    `json:"criteria"`
+	Enabled   bool      `json:"enabled"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+}
+
+type PelicanSelfTest struct {
+	ID              int64     `json:"id"`
+	UserID          int64     `json:"user_id"`
+	GroupID         int64     `json:"group_id"`
+	GroupName       string    `json:"group_name"`
+	Model           string    `json:"model"`
+	ReasoningEffort string    `json:"reasoning_effort"`
+	Prompt          string    `json:"prompt"`
+	Status          string    `json:"status"`
+	WorkID          *int64    `json:"work_id,omitempty"`
+	CostUSD         float64   `json:"cost_usd"`
+	ErrorMessage    string    `json:"error_message"`
+	CreatedAt       time.Time `json:"created_at"`
+	UpdatedAt       time.Time `json:"updated_at"`
 }
 
 type PelicanPlan struct {
-	ID              int64      `json:"id"`
-	GroupID         int64      `json:"group_id"`
-	GroupName       string     `json:"group_name"`
-	Model           string     `json:"model"`
-	ReasoningEffort string     `json:"reasoning_effort"`
-	Prompt          string     `json:"prompt"`
-	Enabled         bool       `json:"enabled"`
-	IntervalMinutes int        `json:"interval_minutes"`
-	Samples         int        `json:"samples"`
-	NextRunAt       *time.Time `json:"next_run_at,omitempty"`
-	LastRunAt       *time.Time `json:"last_run_at,omitempty"`
-	CreatedAt       time.Time  `json:"created_at"`
-	UpdatedAt       time.Time  `json:"updated_at"`
+	ID                int64      `json:"id"`
+	GroupID           int64      `json:"group_id"`
+	GroupName         string     `json:"group_name"`
+	Model             string     `json:"model"`
+	ReasoningEffort   string     `json:"reasoning_effort"`
+	Prompt            string     `json:"prompt"`
+	Enabled           bool       `json:"enabled"`
+	IntervalMinutes   int        `json:"interval_minutes"`
+	Samples           int        `json:"samples"`
+	UseRandomQuestion bool       `json:"use_random_question"`
+	NextRunAt         *time.Time `json:"next_run_at,omitempty"`
+	LastRunAt         *time.Time `json:"last_run_at,omitempty"`
+	CreatedAt         time.Time  `json:"created_at"`
+	UpdatedAt         time.Time  `json:"updated_at"`
 }
 
 type PelicanWork struct {
@@ -55,6 +83,7 @@ type PelicanWork struct {
 	Status          string    `json:"status"`
 	DurationMs      int       `json:"duration_ms"`
 	ErrorMessage    string    `json:"error_message,omitempty"`
+	Source          string    `json:"source"`
 	CreatedAt       time.Time `json:"created_at"`
 }
 
@@ -84,12 +113,14 @@ func (s *PelicanService) Start() {
 
 func (s *PelicanService) GetSettings(ctx context.Context) (*PelicanSettings, error) {
 	cfg := &PelicanSettings{}
-	err := s.db.QueryRowContext(ctx, `SELECT enabled, showcase_enabled, max_items, retention_days FROM pelican_settings WHERE id = 1`).
-		Scan(&cfg.Enabled, &cfg.ShowcaseEnabled, &cfg.MaxItems, &cfg.RetentionDays)
+	read := func() error {
+		return s.db.QueryRowContext(ctx, `SELECT enabled, showcase_enabled, allow_api_access, max_items, retention_days, self_test_price_usd FROM pelican_settings WHERE id = 1`).
+			Scan(&cfg.Enabled, &cfg.ShowcaseEnabled, &cfg.AllowAPIAccess, &cfg.MaxItems, &cfg.RetentionDays, &cfg.SelfTestPriceUSD)
+	}
+	err := read()
 	if errors.Is(err, sql.ErrNoRows) {
 		_, _ = s.db.ExecContext(ctx, `INSERT INTO pelican_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING`)
-		err = s.db.QueryRowContext(ctx, `SELECT enabled, showcase_enabled, max_items, retention_days FROM pelican_settings WHERE id = 1`).
-			Scan(&cfg.Enabled, &cfg.ShowcaseEnabled, &cfg.MaxItems, &cfg.RetentionDays)
+		err = read()
 	}
 	if err != nil {
 		return nil, fmt.Errorf("get pelican settings: %w", err)
@@ -102,11 +133,14 @@ func (s *PelicanService) GetSettings(ctx context.Context) (*PelicanSettings, err
 func (s *PelicanService) UpdateSettings(ctx context.Context, cfg PelicanSettings) (*PelicanSettings, error) {
 	cfg.MaxItems = clampInt(cfg.MaxItems, 1, 200)
 	cfg.RetentionDays = clampInt(cfg.RetentionDays, 1, 180)
+	if cfg.SelfTestPriceUSD < 0 || cfg.SelfTestPriceUSD > 100 {
+		cfg.SelfTestPriceUSD = 0.05
+	}
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO pelican_settings (id, enabled, showcase_enabled, max_items, retention_days, updated_at)
-		VALUES (1, $1, $2, $3, $4, NOW())
-		ON CONFLICT (id) DO UPDATE SET enabled=$1, showcase_enabled=$2, max_items=$3, retention_days=$4, updated_at=NOW()`,
-		cfg.Enabled, cfg.ShowcaseEnabled, cfg.MaxItems, cfg.RetentionDays); err != nil {
+		INSERT INTO pelican_settings (id, enabled, showcase_enabled, allow_api_access, max_items, retention_days, self_test_price_usd, updated_at)
+		VALUES (1, $1, $2, $3, $4, $5, $6, NOW())
+		ON CONFLICT (id) DO UPDATE SET enabled=$1, showcase_enabled=$2, allow_api_access=$3, max_items=$4, retention_days=$5, self_test_price_usd=$6, updated_at=NOW()`,
+		cfg.Enabled, cfg.ShowcaseEnabled, cfg.AllowAPIAccess, cfg.MaxItems, cfg.RetentionDays, cfg.SelfTestPriceUSD); err != nil {
 		return nil, fmt.Errorf("update pelican settings: %w", err)
 	}
 	return s.GetSettings(ctx)
@@ -115,7 +149,7 @@ func (s *PelicanService) UpdateSettings(ctx context.Context, cfg PelicanSettings
 func (s *PelicanService) ListPlans(ctx context.Context) ([]PelicanPlan, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, group_id, group_name, model, reasoning_effort, prompt, enabled,
-		       interval_minutes, samples, next_run_at, last_run_at, created_at, updated_at
+		       interval_minutes, samples, use_random_question, next_run_at, last_run_at, created_at, updated_at
 		FROM pelican_plans ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
@@ -126,7 +160,7 @@ func (s *PelicanService) ListPlans(ctx context.Context) ([]PelicanPlan, error) {
 		var p PelicanPlan
 		var next, last sql.NullTime
 		if err := rows.Scan(&p.ID, &p.GroupID, &p.GroupName, &p.Model, &p.ReasoningEffort, &p.Prompt,
-			&p.Enabled, &p.IntervalMinutes, &p.Samples, &next, &last, &p.CreatedAt, &p.UpdatedAt); err != nil {
+			&p.Enabled, &p.IntervalMinutes, &p.Samples, &p.UseRandomQuestion, &next, &last, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if next.Valid {
@@ -155,12 +189,12 @@ func (s *PelicanService) CreatePlan(ctx context.Context, p PelicanPlan) (*Pelica
 	p.Samples = clampInt(p.Samples, 1, 4)
 	var out PelicanPlan
 	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO pelican_plans (group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, next_run_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW())
-		RETURNING id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, next_run_at, created_at, updated_at`,
-		p.GroupID, p.GroupName, p.Model, strings.TrimSpace(p.ReasoningEffort), p.Prompt, p.Enabled, p.IntervalMinutes, p.Samples).
+		INSERT INTO pelican_plans (group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, use_random_question, next_run_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
+		RETURNING id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, use_random_question, next_run_at, created_at, updated_at`,
+		p.GroupID, p.GroupName, p.Model, strings.TrimSpace(p.ReasoningEffort), p.Prompt, p.Enabled, p.IntervalMinutes, p.Samples, p.UseRandomQuestion).
 		Scan(&out.ID, &out.GroupID, &out.GroupName, &out.Model, &out.ReasoningEffort, &out.Prompt, &out.Enabled,
-			&out.IntervalMinutes, &out.Samples, &out.NextRunAt, &out.CreatedAt, &out.UpdatedAt)
+			&out.IntervalMinutes, &out.Samples, &out.UseRandomQuestion, &out.NextRunAt, &out.CreatedAt, &out.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -178,13 +212,13 @@ func (s *PelicanService) UpdatePlan(ctx context.Context, id int64, p PelicanPlan
 	var out PelicanPlan
 	err := s.db.QueryRowContext(ctx, `
 		UPDATE pelican_plans SET group_id=$1, group_name=$2, model=$3, reasoning_effort=$4, prompt=$5,
-		       enabled=$6, interval_minutes=$7, samples=$8, updated_at=NOW()
-		WHERE id=$9
-		RETURNING id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples,
+		       enabled=$6, interval_minutes=$7, samples=$8, use_random_question=$9, updated_at=NOW()
+		WHERE id=$10
+		RETURNING id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, use_random_question,
 		          next_run_at, last_run_at, created_at, updated_at`,
-		p.GroupID, p.GroupName, p.Model, strings.TrimSpace(p.ReasoningEffort), p.Prompt, p.Enabled, p.IntervalMinutes, p.Samples, id).
+		p.GroupID, p.GroupName, p.Model, strings.TrimSpace(p.ReasoningEffort), p.Prompt, p.Enabled, p.IntervalMinutes, p.Samples, p.UseRandomQuestion, id).
 		Scan(&out.ID, &out.GroupID, &out.GroupName, &out.Model, &out.ReasoningEffort, &out.Prompt, &out.Enabled,
-			&out.IntervalMinutes, &out.Samples, &out.NextRunAt, &out.LastRunAt, &out.CreatedAt, &out.UpdatedAt)
+			&out.IntervalMinutes, &out.Samples, &out.UseRandomQuestion, &out.NextRunAt, &out.LastRunAt, &out.CreatedAt, &out.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +234,7 @@ func (s *PelicanService) ListWorks(ctx context.Context, limit int, groupID int64
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	query := `SELECT id, plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, created_at
+	query := `SELECT id, plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, COALESCE(source,'admin'), created_at
 		FROM pelican_works WHERE status='success'`
 	args := []any{}
 	if groupID > 0 {
@@ -223,7 +257,7 @@ func (s *PelicanService) ListWorks(ctx context.Context, limit int, groupID int64
 		var w PelicanWork
 		var planID sql.NullInt64
 		if err := rows.Scan(&w.ID, &planID, &w.GroupID, &w.GroupName, &w.Model, &w.ReasoningEffort, &w.Prompt,
-			&w.Content, &w.Format, &w.Status, &w.DurationMs, &w.ErrorMessage, &w.CreatedAt); err != nil {
+			&w.Content, &w.Format, &w.Status, &w.DurationMs, &w.ErrorMessage, &w.Source, &w.CreatedAt); err != nil {
 			return nil, err
 		}
 		if planID.Valid {
@@ -233,6 +267,21 @@ func (s *PelicanService) ListWorks(ctx context.Context, limit int, groupID int64
 		out = append(out, w)
 	}
 	return out, rows.Err()
+}
+
+func (s *PelicanService) GetWork(ctx context.Context, id int64) (*PelicanWork, error) {
+	var w PelicanWork
+	var planID sql.NullInt64
+	err := s.db.QueryRowContext(ctx, `SELECT id, plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, COALESCE(source,'admin'), created_at FROM pelican_works WHERE id=$1 AND status='success'`, id).
+		Scan(&w.ID, &planID, &w.GroupID, &w.GroupName, &w.Model, &w.ReasoningEffort, &w.Prompt, &w.Content, &w.Format, &w.Status, &w.DurationMs, &w.ErrorMessage, &w.Source, &w.CreatedAt)
+	if err != nil {
+		return nil, err
+	}
+	if planID.Valid {
+		v := planID.Int64
+		w.PlanID = &v
+	}
+	return &w, nil
 }
 
 func (s *PelicanService) DeleteWork(ctx context.Context, id int64) error {
@@ -288,6 +337,11 @@ func (s *PelicanService) runPlan(ctx context.Context, p *PelicanPlan) ([]Pelican
 		}
 	}
 	works := make([]PelicanWork, 0, len(accounts))
+	if p.UseRandomQuestion {
+		if prompt, err := s.randomQuestionPrompt(ctx); err == nil && prompt != "" {
+			p.Prompt = prompt
+		}
+	}
 	if len(accounts) == 0 {
 		work := s.saveWork(ctx, p, "failed", "", "svg", 0, "分组下没有可用账号")
 		return []PelicanWork{work}, errors.New("分组下没有可用账号")
@@ -323,29 +377,194 @@ func (s *PelicanService) runPlan(ctx context.Context, p *PelicanPlan) ([]Pelican
 }
 
 func (s *PelicanService) saveWork(ctx context.Context, p *PelicanPlan, status, content, format string, duration int, errMsg string) PelicanWork {
-	var w PelicanWork
-	w.PlanID = &p.ID
-	w.GroupID = p.GroupID
-	w.GroupName = p.GroupName
-	w.Model = p.Model
-	w.ReasoningEffort = p.ReasoningEffort
-	w.Prompt = p.Prompt
-	w.Content = content
-	w.Format = format
-	w.Status = status
-	w.DurationMs = duration
-	w.ErrorMessage = errMsg
-	w.CreatedAt = time.Now()
+	var planID *int64
+	if p != nil && p.ID > 0 {
+		id := p.ID
+		planID = &id
+	}
+	return s.insertWork(ctx, planID, p.GroupID, p.GroupName, p.Model, p.ReasoningEffort, p.Prompt, status, content, format, duration, errMsg, "admin", nil)
+}
+
+func (s *PelicanService) insertWork(ctx context.Context, planID *int64, groupID int64, groupName, model, effort, prompt, status, content, format string, duration int, errMsg, source string, userID *int64) PelicanWork {
+	w := PelicanWork{PlanID: planID, GroupID: groupID, GroupName: groupName, Model: model, ReasoningEffort: effort, Prompt: prompt, Content: content, Format: format, Status: status, DurationMs: duration, ErrorMessage: errMsg, Source: source, CreatedAt: time.Now()}
 	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO pelican_works (plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+		INSERT INTO pelican_works (plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, source, user_id)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
 		RETURNING id, created_at`,
-		w.PlanID, w.GroupID, w.GroupName, w.Model, w.ReasoningEffort, w.Prompt, w.Content, w.Format, w.Status, w.DurationMs, w.ErrorMessage).
+		planID, w.GroupID, w.GroupName, w.Model, w.ReasoningEffort, w.Prompt, w.Content, w.Format, w.Status, w.DurationMs, w.ErrorMessage, w.Source, userID).
 		Scan(&w.ID, &w.CreatedAt)
 	if err != nil {
 		logger.LegacyPrintf("service.pelican", "save work failed: %v", err)
 	}
 	return w
+}
+
+// ---------- Question bank ----------
+
+func (s *PelicanService) ListQuestions(ctx context.Context) ([]PelicanQuestion, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, prompt, criteria, enabled, created_at, updated_at FROM pelican_questions ORDER BY id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]PelicanQuestion, 0)
+	for rows.Next() {
+		var q PelicanQuestion
+		if err := rows.Scan(&q.ID, &q.Prompt, &q.Criteria, &q.Enabled, &q.CreatedAt, &q.UpdatedAt); err != nil {
+			return nil, err
+		}
+		out = append(out, q)
+	}
+	return out, rows.Err()
+}
+
+func (s *PelicanService) CreateQuestion(ctx context.Context, prompt, criteria string) (*PelicanQuestion, error) {
+	prompt = strings.TrimSpace(prompt)
+	if prompt == "" {
+		return nil, errors.New("prompt is required")
+	}
+	var q PelicanQuestion
+	err := s.db.QueryRowContext(ctx, `INSERT INTO pelican_questions (prompt, criteria) VALUES ($1,$2) RETURNING id, prompt, criteria, enabled, created_at, updated_at`, prompt, strings.TrimSpace(criteria)).
+		Scan(&q.ID, &q.Prompt, &q.Criteria, &q.Enabled, &q.CreatedAt, &q.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &q, nil
+}
+
+func (s *PelicanService) DeleteQuestion(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM pelican_questions WHERE id=$1`, id)
+	return err
+}
+
+func (s *PelicanService) randomQuestionPrompt(ctx context.Context) (string, error) {
+	var prompt string
+	err := s.db.QueryRowContext(ctx, `SELECT prompt FROM pelican_questions WHERE enabled=TRUE ORDER BY RANDOM() LIMIT 1`).Scan(&prompt)
+	if err != nil {
+		return "", err
+	}
+	return prompt, nil
+}
+
+// ---------- Self-paid tests ----------
+
+func (s *PelicanService) ListSelfTests(ctx context.Context, userID int64, limit int) ([]PelicanSelfTest, error) {
+	if limit <= 0 || limit > 100 {
+		limit = 30
+	}
+	rows, err := s.db.QueryContext(ctx, `SELECT id, user_id, group_id, group_name, model, reasoning_effort, prompt, status, work_id, cost_usd, error_message, created_at, updated_at FROM pelican_self_tests WHERE user_id=$1 ORDER BY id DESC LIMIT $2`, userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]PelicanSelfTest, 0)
+	for rows.Next() {
+		var t PelicanSelfTest
+		var workID sql.NullInt64
+		if err := rows.Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &t.Status, &workID, &t.CostUSD, &t.ErrorMessage, &t.CreatedAt, &t.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if workID.Valid {
+			id := workID.Int64
+			t.WorkID = &id
+		}
+		out = append(out, t)
+	}
+	return out, rows.Err()
+}
+
+func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int64, groupName, model, effort string) (*PelicanSelfTest, error) {
+	if userID <= 0 || groupID <= 0 {
+		return nil, errors.New("invalid user or group")
+	}
+	cfg, err := s.GetSettings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !cfg.Enabled || !cfg.ShowcaseEnabled {
+		return nil, errors.New("鹈鹕测智暂未开放")
+	}
+	price := cfg.SelfTestPriceUSD
+	if price < 0 {
+		price = 0
+	}
+	prompt, err := s.randomQuestionPrompt(ctx)
+	if err != nil || prompt == "" {
+		prompt = defaultPelicanPrompt
+	}
+	model = strings.TrimSpace(model)
+	effort = strings.TrimSpace(effort)
+	if model == "" {
+		return nil, errors.New("请填写模型 ID")
+	}
+	var balance float64
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	if price > 0 {
+		err = tx.QueryRowContext(ctx, `UPDATE users SET balance = balance - $1 WHERE id=$2 AND status='active' AND balance >= $1 RETURNING balance`, price, userID).Scan(&balance)
+		if err != nil {
+			if errors.Is(err, sql.ErrNoRows) {
+				return nil, errors.New("余额不足")
+			}
+			return nil, err
+		}
+	}
+	var t PelicanSelfTest
+	err = tx.QueryRowContext(ctx, `INSERT INTO pelican_self_tests (user_id, group_id, group_name, model, reasoning_effort, prompt, status, cost_usd) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING id, user_id, group_id, group_name, model, reasoning_effort, prompt, status, cost_usd, created_at, updated_at`,
+		userID, groupID, groupName, model, effort, prompt, price).
+		Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &t.Status, &t.CostUSD, &t.CreatedAt, &t.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, err
+	}
+	go s.runSelfTest(t.ID)
+	return &t, nil
+}
+
+func (s *PelicanService) runSelfTest(id int64) {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	var t PelicanSelfTest
+	err := s.db.QueryRowContext(ctx, `SELECT id, user_id, group_id, group_name, model, reasoning_effort, prompt, status, cost_usd FROM pelican_self_tests WHERE id=$1`, id).
+		Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &t.Status, &t.CostUSD)
+	if err != nil {
+		return
+	}
+	_, _ = s.db.ExecContext(ctx, `UPDATE pelican_self_tests SET status='running', updated_at=NOW() WHERE id=$1`, id)
+	fail := func(msg string) {
+		if t.CostUSD > 0 {
+			_, _ = s.db.ExecContext(ctx, `UPDATE users SET balance = balance + $1 WHERE id=$2`, t.CostUSD, t.UserID)
+		}
+		_, _ = s.db.ExecContext(ctx, `UPDATE pelican_self_tests SET status='failed', error_message=$2, updated_at=NOW() WHERE id=$1`, id, msg)
+	}
+	accounts, err := s.accountRepo.ListSchedulableByGroupID(ctx, t.GroupID)
+	if err != nil || len(accounts) == 0 {
+		if accounts, err = s.accountRepo.ListByGroup(ctx, t.GroupID); err != nil || len(accounts) == 0 {
+			fail("分组下没有可用账号")
+			return
+		}
+	}
+	acc := &accounts[0]
+	start := time.Now()
+	text, callErr := s.callModel(ctx, acc, t.Model, t.Prompt)
+	duration := int(time.Since(start).Milliseconds())
+	if callErr != nil {
+		fail(callErr.Error())
+		return
+	}
+	artwork, format := extractPelicanArtwork(text)
+	if artwork == "" {
+		fail("模型未返回有效的 HTML/SVG 作品")
+		return
+	}
+	work := s.insertWork(ctx, nil, t.GroupID, t.GroupName, t.Model, t.ReasoningEffort, t.Prompt, "success", artwork, format, duration, "", "self", &t.UserID)
+	_, _ = s.db.ExecContext(ctx, `UPDATE pelican_self_tests SET status='success', work_id=$2, updated_at=NOW() WHERE id=$1`, id, work.ID)
+	s.prune(ctx)
 }
 
 func (s *PelicanService) prune(ctx context.Context) {

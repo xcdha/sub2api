@@ -8,6 +8,9 @@
           <p>同一道题，不同模型。看一只鹈鹕如何骑上自行车。</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
+          <button type="button" class="pelican-btn pelican-primary" @click="openSelfDialog">
+            发起自测
+          </button>
           <select v-model="selectedGroup" class="pelican-select">
             <option value="">全部分组</option>
             <option v-for="g in groupOptions" :key="g" :value="g">{{ g }}</option>
@@ -22,6 +25,23 @@
           </button>
         </div>
       </header>
+
+      <section v-if="selfTests.length" class="pelican-self-panel">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2>我的测智记录</h2>
+          <span v-if="settings.allow_api_access" class="pelican-api-hint">API: GET /api/v1/public/pelican-showcase</span>
+        </div>
+        <div class="mt-3 space-y-2">
+          <div v-for="item in selfTests.slice(0, 6)" :key="item.id" class="pelican-self-row">
+            <div class="min-w-0 flex-1">
+              <strong class="text-xs">{{ item.model }} · {{ item.group_name || `分组 #${item.group_id}` }}</strong>
+              <p class="mt-0.5 text-[11px] text-gray-500">{{ item.reasoning_effort || 'default' }} · {{ formatTime(item.created_at) }} · 花费 ${{ Number(item.cost_usd || 0).toFixed(3) }}</p>
+              <p v-if="item.error_message" class="mt-0.5 text-[11px] text-red-500">{{ item.error_message }}</p>
+            </div>
+            <span class="pelican-self-status" :class="item.status">{{ selfStatusText(item.status) }}</span>
+          </div>
+        </div>
+      </section>
 
       <div v-if="loading && !works.length" class="pelican-grid">
         <div v-for="i in 6" :key="i" class="pelican-card pelican-skeleton"></div>
@@ -66,6 +86,40 @@
       </div>
 
       <Teleport to="body">
+        <div v-if="showSelfDialog" class="pelican-modal" @click.self="showSelfDialog = false">
+          <div class="pelican-modal-card max-w-lg">
+            <header class="flex items-center justify-between border-b border-gray-200/70 px-5 py-4 dark:border-dark-700">
+              <div>
+                <strong class="text-base">发起鹈鹕自测</strong>
+                <p class="mt-0.5 text-xs text-gray-500">使用你的账户余额，成功作品会匿名展示。</p>
+              </div>
+              <button type="button" class="pelican-btn" @click="showSelfDialog = false">关闭</button>
+            </header>
+            <div class="space-y-4 p-5">
+              <label class="pelican-field">
+                <span>分组</span>
+                <select v-model.number="selfForm.group_id" class="pelican-select w-full">
+                  <option :value="0">选择分组</option>
+                  <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+                </select>
+              </label>
+              <label class="pelican-field">
+                <span>模型 ID</span>
+                <input v-model="selfForm.model" class="pelican-input" placeholder="例如 gpt-6-astra / claude-opus-5-5" />
+              </label>
+              <label class="pelican-field">
+                <span>推理强度</span>
+                <input v-model="selfForm.reasoning_effort" class="pelican-input" placeholder="low / medium / high" />
+              </label>
+              <p class="rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-dark-800 dark:text-gray-300">
+                每次自测固定扣除 <strong>${{ Number(settings.self_test_price_usd || 0).toFixed(3) }}</strong>；失败会自动退回余额。题目从随机题库抽取。
+              </p>
+              <button type="button" class="pelican-btn pelican-primary w-full justify-center" :disabled="submittingSelf" @click="submitSelfTest">
+                {{ submittingSelf ? '提交中…' : '确认发起' }}
+              </button>
+            </div>
+          </div>
+        </div>
         <div v-if="previewWork" class="pelican-modal" @click.self="previewWork = null">
           <div class="pelican-modal-card">
             <header class="flex items-center justify-between gap-3 border-b border-gray-200/70 px-4 py-3 dark:border-dark-700">
@@ -84,10 +138,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
-import { pelicanAPI, type PelicanWork } from '@/api/pelican'
+import userGroupsAPI from '@/api/groups'
+import { pelicanAPI, type PelicanSelfTest, type PelicanSettings, type PelicanWork } from '@/api/pelican'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -98,6 +153,13 @@ const works = ref<PelicanWork[]>([])
 const selectedGroup = ref('')
 const selectedModel = ref('')
 const previewWork = ref<PelicanWork | null>(null)
+const settings = ref<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05 })
+const selfTests = ref<PelicanSelfTest[]>([])
+const groups = ref<Array<{ id: number; name: string }>>([])
+const showSelfDialog = ref(false)
+const submittingSelf = ref(false)
+const selfForm = reactive({ group_id: 0, model: '', reasoning_effort: '' })
+let pollTimer: number | null = null
 
 const groupOptions = computed(() => [...new Set(works.value.map((w) => w.group_name).filter(Boolean))].sort())
 const modelOptions = computed(() => [...new Set(works.value.map((w) => w.model).filter(Boolean))].sort())
@@ -113,6 +175,7 @@ async function load() {
   try {
     const res = await pelicanAPI.getShowcase()
     enabled.value = res.enabled
+    settings.value = res.settings || settings.value
     works.value = res.works || []
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '加载鹈鹕测智失败'))
@@ -121,6 +184,65 @@ async function load() {
   }
 }
 
+async function loadSelfTests() {
+  try {
+    selfTests.value = await pelicanAPI.listSelfTests()
+    const active = selfTests.value.some((t) => t.status === 'pending' || t.status === 'running')
+    if (active) startPolling()
+    else stopPolling()
+  } catch { /* ignore */ }
+}
+function startPolling() {
+  if (pollTimer) return
+  pollTimer = window.setInterval(async () => {
+    await loadSelfTests()
+    const active = selfTests.value.some((t) => t.status === 'pending' || t.status === 'running')
+    if (!active) {
+      stopPolling()
+      await load()
+    }
+  }, 4000)
+}
+function stopPolling() {
+  if (pollTimer) {
+    window.clearInterval(pollTimer)
+    pollTimer = null
+  }
+}
+async function openSelfDialog() {
+  showSelfDialog.value = true
+  try {
+    const list = await userGroupsAPI.getAvailable()
+    groups.value = (list || []).map((g: any) => ({ id: g.id, name: g.name }))
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '加载分组失败'))
+  }
+}
+async function submitSelfTest() {
+  if (!selfForm.group_id || !selfForm.model.trim()) {
+    appStore.showError('请选择分组并填写模型 ID')
+    return
+  }
+  submittingSelf.value = true
+  try {
+    const created = await pelicanAPI.createSelfTest({
+      group_id: selfForm.group_id,
+      model: selfForm.model.trim(),
+      reasoning_effort: selfForm.reasoning_effort.trim(),
+    })
+    selfTests.value.unshift(created)
+    showSelfDialog.value = false
+    appStore.showSuccess('已发起自测，稍后自动刷新结果')
+    startPolling()
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '发起自测失败'))
+  } finally {
+    submittingSelf.value = false
+  }
+}
+function selfStatusText(status: string) {
+  return { pending: '排队中', running: '生成中', success: '已完成', failed: '失败' }[status] || status
+}
 function openPreview(work: PelicanWork) {
   previewWork.value = work
 }
@@ -134,7 +256,11 @@ function formatTime(value: string) {
   return d.toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
-onMounted(load)
+onMounted(() => {
+  void load()
+  void loadSelfTests()
+})
+onBeforeUnmount(stopPolling)
 </script>
 
 <style scoped>
@@ -174,4 +300,20 @@ onMounted(load)
 .pelican-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(2,6,23,.65); padding: 18px; backdrop-filter: blur(4px); }
 .pelican-modal-card { width: min(1100px, 100%); overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
 :global(html.dark .pelican-modal-card) { background: #0b1220; color: #e2e8f0; }
+
+.pelican-primary { border-color: transparent; background: linear-gradient(135deg, rgb(var(--c-primary-400, 45 212 191)), rgb(var(--c-primary-600, 13 148 136))); color: #fff; font-weight: 700; }
+.pelican-input { width: 100%; height: 38px; border-radius: 10px; border: 1px solid #dbe5e8; background: #fff; padding: 0 10px; font-size: 13px; color: #0f172a; }
+:global(html.dark .pelican-input) { border-color: rgba(148,163,184,.18); background: rgba(255,255,255,.04); color: #f8fafc; }
+.pelican-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #475569; }
+:global(html.dark .pelican-field) { color: #cbd5e1; }
+.pelican-self-panel { border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.82); padding: 16px 18px; box-shadow: 0 8px 22px rgba(39,76,90,.05); }
+:global(html.dark .pelican-self-panel) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
+.pelican-self-panel h2 { margin: 0; font-size: 14px; font-weight: 700; }
+.pelican-api-hint { border-radius: 999px; background: #eef2f4; padding: 4px 9px; color: #64748b; font-family: ui-monospace, monospace; font-size: 10px; }
+.pelican-self-row { display: flex; align-items: center; gap: 10px; border-radius: 12px; background: #f8fafc; padding: 9px 11px; }
+:global(html.dark .pelican-self-row) { background: rgba(255,255,255,.04); }
+.pelican-self-status { flex: none; border-radius: 999px; padding: 4px 9px; font-size: 10px; font-weight: 700; }
+.pelican-self-status.pending, .pelican-self-status.running { background: #e0f2fe; color: #0369a1; }
+.pelican-self-status.success { background: #dff7ea; color: #158557; }
+.pelican-self-status.failed { background: #fee2e2; color: #b91c1c; }
 </style>
