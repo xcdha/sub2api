@@ -81,6 +81,16 @@
               <span>{{ formatDuration(work.duration_ms) }}</span>
               <span>{{ formatTime(work.created_at) }}</span>
             </div>
+            <div class="pelican-candy">
+              <div class="flex items-center justify-between gap-2">
+                <span class="pelican-candy-title">糖果测试 · 降智检测</span>
+                <span class="pelican-candy-status" :class="candyLatest(work)?.verdict || 'unknown'">{{ candyLabel(work) }}</span>
+              </div>
+              <div v-if="candyHistory(work).length" class="pelican-candy-bars">
+                <i v-for="(item, idx) in candyHistory(work)" :key="idx" :class="item.verdict" :title="candyTitle(item)"></i>
+              </div>
+              <p v-else class="mt-1.5 text-[10px] text-gray-400">该分组暂未运行糖果测试</p>
+            </div>
           </div>
         </article>
       </div>
@@ -105,8 +115,11 @@
               </label>
               <p v-if="!apiKeys.length" class="text-xs text-amber-600">你还没有绑定分组的 API 密钥，请先到「API 密钥」页面创建。</p>
               <label class="pelican-field">
-                <span>模型 ID</span>
-                <input v-model="selfForm.model" class="pelican-input" placeholder="例如 gpt-6-astra / claude-opus-5-5" />
+                <span>模型（所选分组可用模型）</span>
+                <select v-model="selfForm.model" class="pelican-select w-full" :disabled="!selfForm.api_key_id || !selectedGroupModels.length">
+                  <option value="">{{ selfForm.api_key_id ? (selectedGroupModels.length ? '选择模型' : '该分组暂无可用模型') : '请先选择 API 密钥' }}</option>
+                  <option v-for="m in selectedGroupModels" :key="m" :value="m">{{ m }}</option>
+                </select>
               </label>
               <label class="pelican-field">
                 <span>自定义提示词（留空则从随机题库抽取）</span>
@@ -165,11 +178,12 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import keysAPI from '@/api/keys'
-import { pelicanAPI, type PelicanSelfTest, type PelicanSettings, type PelicanWork } from '@/api/pelican'
+import userChannelsAPI from '@/api/channels'
+import { pelicanAPI, type PelicanCandyResult, type PelicanSelfTest, type PelicanSettings, type PelicanWork } from '@/api/pelican'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -177,17 +191,24 @@ const appStore = useAppStore()
 const loading = ref(false)
 const enabled = ref(true)
 const works = ref<PelicanWork[]>([])
+const candyResults = ref<PelicanCandyResult[]>([])
 const selectedGroup = ref('')
 const selectedModel = ref('')
 const previewWork = ref<PelicanWork | null>(null)
 const settings = ref<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05, self_test_fixed_price_enabled: true })
 const selfTests = ref<PelicanSelfTest[]>([])
 const apiKeys = ref<Array<{ id: number; name: string; group_id: number; group?: { name?: string } }>>([])
+const groupModels = ref<Record<number, string[]>>({})
 const showSelfDialog = ref(false)
 const submittingSelf = ref(false)
 const selfForm = reactive({ api_key_id: 0, model: '', reasoning_effort: '', max_tokens: 8192, prompt: '' })
 let pollTimer: number | null = null
+watch(() => selfForm.api_key_id, () => syncSelfModel())
 
+const selectedGroupModels = computed(() => {
+  const key = apiKeys.value.find((k) => k.id === Number(selfForm.api_key_id))
+  return key ? groupModels.value[key.group_id] || [] : []
+})
 const groupOptions = computed(() => [...new Set(works.value.map((w) => w.group_name).filter(Boolean))].sort())
 const modelOptions = computed(() => [...new Set(works.value.map((w) => w.model).filter(Boolean))].sort())
 const filteredWorks = computed(() =>
@@ -204,6 +225,7 @@ async function load() {
     enabled.value = res.enabled
     settings.value = res.settings || settings.value
     works.value = res.works || []
+    candyResults.value = res.candy_results || []
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '加载鹈鹕测智失败'))
   } finally {
@@ -239,13 +261,36 @@ function stopPolling() {
 async function openSelfDialog() {
   showSelfDialog.value = true
   try {
-    const res = await keysAPI.list(1, 100)
+    const [res, channels] = await Promise.all([
+      keysAPI.list(1, 100),
+      userChannelsAPI.getAvailable().catch(() => []),
+    ])
     const items = (res.items || []) as any[]
     apiKeys.value = items
       .filter((k) => k.group_id && k.status === 'active')
       .map((k) => ({ id: k.id, name: k.name, group_id: k.group_id, group: k.group }))
+    const map: Record<number, Set<string>> = {}
+    for (const ch of channels || []) {
+      for (const section of ch.platforms || []) {
+        for (const g of section.groups || []) {
+          if (!map[g.id]) map[g.id] = new Set<string>()
+          for (const m of section.supported_models || []) {
+            if (m?.name) map[g.id].add(m.name)
+          }
+        }
+      }
+    }
+    const next: Record<number, string[]> = {}
+    for (const [gid, set] of Object.entries(map)) next[Number(gid)] = [...set].sort()
+    groupModels.value = next
+    selfForm.model = ''
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '加载 API 密钥失败'))
+  }
+}
+function syncSelfModel() {
+  if (!selectedGroupModels.value.includes(selfForm.model)) {
+    selfForm.model = selectedGroupModels.value[0] || ''
   }
 }
 function keyLabel(k: { name: string; group_id: number; group?: { name?: string } }) {
@@ -274,6 +319,27 @@ async function submitSelfTest() {
   } finally {
     submittingSelf.value = false
   }
+}
+function candyHistory(work: PelicanWork): PelicanCandyResult[] {
+  return candyResults.value
+    .filter((item) => item.group_id === work.group_id && (!item.model || item.model === work.model))
+    .slice(0, 12)
+    .reverse()
+}
+function candyLatest(work: PelicanWork): PelicanCandyResult | null {
+  const list = candyHistory(work)
+  return list.length ? list[list.length - 1] : null
+}
+function candyLabel(work: PelicanWork): string {
+  const latest = candyLatest(work)
+  if (!latest) return '未检测'
+  if (latest.verdict === 'correct') return '正常'
+  if (latest.verdict === 'incorrect') return '答案异常'
+  return '检测失败'
+}
+function candyTitle(item: PelicanCandyResult): string {
+  const state = item.verdict === 'correct' ? '正常' : item.verdict === 'incorrect' ? '答案异常' : '检测失败'
+  return `${state} · ${formatTime(item.created_at)}`
 }
 function selfStatusText(status: string) {
   return { pending: '排队中', running: '生成中', success: '已完成', failed: '失败' }[status] || status
@@ -341,6 +407,19 @@ onBeforeUnmount(stopPolling)
 :global(html.dark .pelican-input) { border-color: rgba(148,163,184,.18); background: rgba(255,255,255,.04); color: #f8fafc; }
 .pelican-field { display: flex; flex-direction: column; gap: 6px; font-size: 12px; color: #475569; }
 :global(html.dark .pelican-field) { color: #cbd5e1; }
+.pelican-candy { margin-top: 10px; border-top: 1px solid #eef2f4; padding-top: 9px; }
+:global(html.dark .pelican-candy) { border-color: rgba(148,163,184,.12); }
+.pelican-candy-title { color: #64748b; font-size: 10px; font-weight: 600; }
+.pelican-candy-status { border-radius: 999px; padding: 2px 7px; font-size: 10px; font-weight: 700; }
+.pelican-candy-status.correct { background: #dff7ea; color: #158557; }
+.pelican-candy-status.incorrect { background: #fff0bd; color: #b35b12; }
+.pelican-candy-status.error { background: #fee2e2; color: #b91c1c; }
+.pelican-candy-status.unknown { background: #eef2f4; color: #64748b; }
+.pelican-candy-bars { display: flex; gap: 2px; margin-top: 7px; height: 14px; }
+.pelican-candy-bars i { flex: 1; min-width: 3px; border-radius: 2px; background: #cbd5e1; }
+.pelican-candy-bars i.correct { background: #20bc7b; }
+.pelican-candy-bars i.incorrect { background: #f5a323; }
+.pelican-candy-bars i.error { background: #eb4c54; }
 .pelican-self-panel { border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.82); padding: 16px 18px; box-shadow: 0 8px 22px rgba(39,76,90,.05); }
 :global(html.dark .pelican-self-panel) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
 .pelican-self-panel h2 { margin: 0; font-size: 14px; font-weight: 700; }

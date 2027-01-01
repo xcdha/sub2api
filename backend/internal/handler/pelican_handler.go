@@ -162,7 +162,8 @@ func (h *PelicanHandler) UserShowcase(c *gin.Context) {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, gin.H{"enabled": true, "works": works, "settings": cfg})
+	candy, _ := h.svc.ListCandyResults(c.Request.Context(), 200, 0, "")
+	response.Success(c, gin.H{"enabled": true, "works": works, "settings": cfg, "candy_results": candy})
 }
 
 func (h *PelicanHandler) UserListSelfTests(c *gin.Context) {
@@ -282,4 +283,67 @@ func (h *PelicanHandler) PublicGet(c *gin.Context) {
 		return
 	}
 	c.JSON(200, work)
+}
+
+// ---- Candy tests (degradation detection) ----
+func (h *PelicanHandler) AdminListCandyConfigs(c *gin.Context) {
+	items, err := h.svc.ListCandyConfigs(c.Request.Context())
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, items)
+}
+func (h *PelicanHandler) AdminCreateCandyConfig(c *gin.Context) {
+	var req service.PelicanCandyConfig
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	item, err := h.svc.CreateCandyConfig(c.Request.Context(), req)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+func (h *PelicanHandler) AdminUpdateCandyConfig(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	var req service.PelicanCandyConfig
+	if err := c.ShouldBindJSON(&req); err != nil {
+		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	item, err := h.svc.UpdateCandyConfig(c.Request.Context(), id, req)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, item)
+}
+func (h *PelicanHandler) AdminDeleteCandyConfig(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err := h.svc.DeleteCandyConfig(c.Request.Context(), id); err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, gin.H{"deleted": true})
+}
+func (h *PelicanHandler) AdminRunCandyConfig(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	res, err := h.svc.RunCandyConfigNow(c.Request.Context(), id)
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, res)
+}
+func (h *PelicanHandler) AdminListCandyResults(c *gin.Context) {
+	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "200"))
+	items, err := h.svc.ListCandyResults(c.Request.Context(), limit, 0, "")
+	if err != nil {
+		response.ErrorFrom(c, err)
+		return
+	}
+	response.Success(c, items)
 }

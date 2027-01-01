@@ -17,7 +17,7 @@ import (
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
 )
 
-const defaultPelicanPrompt = "Generate a complete, self-contained animated SVG or HTML+SVG scene of a pelican riding a bicycle. Make the wheels rotate, pedals turn, legs follow the pedals, and keep the frame fixed. Return only the complete HTML or SVG document in a single code block."
+const defaultPelicanPrompt = "创建一个HTML，内容是SVG绘制一个鹈鹕骑自行车的2D动画，你不需要任何测试"
 
 type PelicanSettings struct {
 	Enabled                   bool    `json:"enabled"`
@@ -120,6 +120,7 @@ func (s *PelicanService) Start() {
 		defer ticker.Stop()
 		for range ticker.C {
 			s.runDue(context.Background())
+			s.runDueCandy(context.Background())
 		}
 	}()
 }
@@ -938,6 +939,237 @@ func formatOfArtwork(content string) string {
 		return "html"
 	}
 	return "svg"
+}
+
+type PelicanCandyConfig struct {
+	ID              int64      `json:"id"`
+	GroupID         int64      `json:"group_id"`
+	GroupName       string     `json:"group_name"`
+	Model           string     `json:"model"`
+	ReasoningEffort string     `json:"reasoning_effort"`
+	Question        string     `json:"question"`
+	ExpectedAnswer  string     `json:"expected_answer"`
+	Enabled         bool       `json:"enabled"`
+	IntervalMinutes int        `json:"interval_minutes"`
+	NextRunAt       *time.Time `json:"next_run_at,omitempty"`
+	LastRunAt       *time.Time `json:"last_run_at,omitempty"`
+	CreatedAt       time.Time  `json:"created_at"`
+	UpdatedAt       time.Time  `json:"updated_at"`
+}
+
+type PelicanCandyResult struct {
+	ID              int64     `json:"id"`
+	ConfigID        *int64    `json:"config_id,omitempty"`
+	GroupID         int64     `json:"group_id"`
+	GroupName       string    `json:"group_name"`
+	Model           string    `json:"model"`
+	ReasoningEffort string    `json:"reasoning_effort"`
+	Question        string    `json:"question,omitempty"`
+	Answer          string    `json:"answer,omitempty"`
+	Verdict         string    `json:"verdict"`
+	ErrorMessage    string    `json:"error_message,omitempty"`
+	DurationMs      int       `json:"duration_ms"`
+	CreatedAt       time.Time `json:"created_at"`
+}
+
+const defaultCandyQuestion = "只回答数字：21 加 0 等于多少？"
+
+func (s *PelicanService) ListCandyConfigs(ctx context.Context) ([]PelicanCandyConfig, error) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, group_id, group_name, model, reasoning_effort, question, expected_answer, enabled, interval_minutes, next_run_at, last_run_at, created_at, updated_at FROM pelican_candy_configs ORDER BY id DESC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]PelicanCandyConfig, 0)
+	for rows.Next() {
+		var c PelicanCandyConfig
+		var next, last sql.NullTime
+		if err := rows.Scan(&c.ID, &c.GroupID, &c.GroupName, &c.Model, &c.ReasoningEffort, &c.Question, &c.ExpectedAnswer, &c.Enabled, &c.IntervalMinutes, &next, &last, &c.CreatedAt, &c.UpdatedAt); err != nil {
+			return nil, err
+		}
+		if next.Valid {
+			t := next.Time
+			c.NextRunAt = &t
+		}
+		if last.Valid {
+			t := last.Time
+			c.LastRunAt = &t
+		}
+		out = append(out, c)
+	}
+	return out, rows.Err()
+}
+
+func (s *PelicanService) CreateCandyConfig(ctx context.Context, c PelicanCandyConfig) (*PelicanCandyConfig, error) {
+	if c.GroupID <= 0 {
+		return nil, errors.New("group_id is required")
+	}
+	c.Model = strings.TrimSpace(c.Model)
+	c.Question = strings.TrimSpace(c.Question)
+	if c.Question == "" {
+		c.Question = defaultCandyQuestion
+	}
+	c.ExpectedAnswer = strings.TrimSpace(c.ExpectedAnswer)
+	if c.ExpectedAnswer == "" {
+		c.ExpectedAnswer = "21"
+	}
+	c.IntervalMinutes = clampInt(c.IntervalMinutes, 1, 10080)
+	var out PelicanCandyConfig
+	err := s.db.QueryRowContext(ctx, `INSERT INTO pelican_candy_configs (group_id, group_name, model, reasoning_effort, question, expected_answer, enabled, interval_minutes, next_run_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,NOW()) RETURNING id, group_id, group_name, model, reasoning_effort, question, expected_answer, enabled, interval_minutes, next_run_at, created_at, updated_at`,
+		c.GroupID, c.GroupName, c.Model, strings.TrimSpace(c.ReasoningEffort), c.Question, c.ExpectedAnswer, c.Enabled, c.IntervalMinutes).
+		Scan(&out.ID, &out.GroupID, &out.GroupName, &out.Model, &out.ReasoningEffort, &out.Question, &out.ExpectedAnswer, &out.Enabled, &out.IntervalMinutes, &out.NextRunAt, &out.CreatedAt, &out.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (s *PelicanService) UpdateCandyConfig(ctx context.Context, id int64, c PelicanCandyConfig) (*PelicanCandyConfig, error) {
+	c.Model = strings.TrimSpace(c.Model)
+	c.Question = strings.TrimSpace(c.Question)
+	if c.Question == "" {
+		c.Question = defaultCandyQuestion
+	}
+	c.ExpectedAnswer = strings.TrimSpace(c.ExpectedAnswer)
+	if c.ExpectedAnswer == "" {
+		c.ExpectedAnswer = "21"
+	}
+	c.IntervalMinutes = clampInt(c.IntervalMinutes, 1, 10080)
+	var out PelicanCandyConfig
+	err := s.db.QueryRowContext(ctx, `UPDATE pelican_candy_configs SET group_id=$1, group_name=$2, model=$3, reasoning_effort=$4, question=$5, expected_answer=$6, enabled=$7, interval_minutes=$8, updated_at=NOW() WHERE id=$9 RETURNING id, group_id, group_name, model, reasoning_effort, question, expected_answer, enabled, interval_minutes, next_run_at, last_run_at, created_at, updated_at`,
+		c.GroupID, c.GroupName, c.Model, strings.TrimSpace(c.ReasoningEffort), c.Question, c.ExpectedAnswer, c.Enabled, c.IntervalMinutes, id).
+		Scan(&out.ID, &out.GroupID, &out.GroupName, &out.Model, &out.ReasoningEffort, &out.Question, &out.ExpectedAnswer, &out.Enabled, &out.IntervalMinutes, &out.NextRunAt, &out.LastRunAt, &out.CreatedAt, &out.UpdatedAt)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+func (s *PelicanService) DeleteCandyConfig(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx, `DELETE FROM pelican_candy_configs WHERE id=$1`, id)
+	return err
+}
+
+func (s *PelicanService) ListCandyResults(ctx context.Context, limit int, groupID int64, model string) ([]PelicanCandyResult, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	query := `SELECT id, config_id, group_id, group_name, model, reasoning_effort, verdict, error_message, duration_ms, created_at FROM pelican_candy_results WHERE 1=1`
+	args := []any{}
+	if groupID > 0 {
+		args = append(args, groupID)
+		query += fmt.Sprintf(" AND group_id=$%d", len(args))
+	}
+	if strings.TrimSpace(model) != "" {
+		args = append(args, strings.TrimSpace(model))
+		query += fmt.Sprintf(" AND model=$%d", len(args))
+	}
+	args = append(args, limit)
+	query += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d", len(args))
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]PelicanCandyResult, 0)
+	for rows.Next() {
+		var r PelicanCandyResult
+		var cfgID sql.NullInt64
+		if err := rows.Scan(&r.ID, &cfgID, &r.GroupID, &r.GroupName, &r.Model, &r.ReasoningEffort, &r.Verdict, &r.ErrorMessage, &r.DurationMs, &r.CreatedAt); err != nil {
+			return nil, err
+		}
+		if cfgID.Valid {
+			id := cfgID.Int64
+			r.ConfigID = &id
+		}
+		out = append(out, r)
+	}
+	return out, rows.Err()
+}
+
+func (s *PelicanService) RunCandyConfigNow(ctx context.Context, id int64) (*PelicanCandyResult, error) {
+	var c PelicanCandyConfig
+	err := s.db.QueryRowContext(ctx, `SELECT id, group_id, group_name, model, reasoning_effort, question, expected_answer, enabled, interval_minutes FROM pelican_candy_configs WHERE id=$1`, id).
+		Scan(&c.ID, &c.GroupID, &c.GroupName, &c.Model, &c.ReasoningEffort, &c.Question, &c.ExpectedAnswer, &c.Enabled, &c.IntervalMinutes)
+	if err != nil {
+		return nil, err
+	}
+	return s.runCandy(ctx, &c)
+}
+
+func (s *PelicanService) runDueCandy(ctx context.Context) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id FROM pelican_candy_configs WHERE enabled=TRUE AND next_run_at <= NOW() ORDER BY next_run_at LIMIT 4`)
+	if err != nil {
+		return
+	}
+	var ids []int64
+	for rows.Next() {
+		var id int64
+		if rows.Scan(&id) == nil {
+			ids = append(ids, id)
+		}
+	}
+	rows.Close()
+	for _, id := range ids {
+		c, cancel := context.WithTimeout(ctx, 2*time.Minute)
+		_, _ = s.RunCandyConfigNow(c, id)
+		cancel()
+	}
+}
+
+func (s *PelicanService) runCandy(ctx context.Context, c *PelicanCandyConfig) (*PelicanCandyResult, error) {
+	result := PelicanCandyResult{ConfigID: &c.ID, GroupID: c.GroupID, GroupName: c.GroupName, Model: c.Model, ReasoningEffort: c.ReasoningEffort, Question: c.Question}
+	accounts, err := s.accountRepo.ListSchedulableByGroupID(ctx, c.GroupID)
+	if err != nil || len(accounts) == 0 {
+		accounts, err = s.accountRepo.ListByGroup(ctx, c.GroupID)
+	}
+	if err != nil || len(accounts) == 0 {
+		result.Verdict = "error"
+		result.ErrorMessage = "分组下没有可用账号"
+		result = s.saveCandyResult(ctx, result)
+		_, _ = s.db.ExecContext(ctx, `UPDATE pelican_candy_configs SET last_run_at=NOW(), next_run_at=NOW() + ($2 || ' minutes')::interval, updated_at=NOW() WHERE id=$1`, c.ID, clampInt(c.IntervalMinutes, 1, 10080))
+		return &result, errors.New(result.ErrorMessage)
+	}
+	model := strings.TrimSpace(c.Model)
+	if model == "" {
+		model = "gpt-5"
+		c.Model = model
+		result.Model = model
+	}
+	start := time.Now()
+	text, _, callErr := s.callModel(ctx, &accounts[0], model, c.Question, 1024)
+	result.DurationMs = int(time.Since(start).Milliseconds())
+	if callErr != nil {
+		result.Verdict = "error"
+		result.ErrorMessage = callErr.Error()
+	} else {
+		result.Answer = strings.TrimSpace(text)
+		if len(result.Answer) > 1000 {
+			result.Answer = result.Answer[:1000]
+		}
+		expected := strings.TrimSpace(c.ExpectedAnswer)
+		if expected == "" {
+			expected = "21"
+		}
+		if strings.Contains(strings.ToLower(result.Answer), strings.ToLower(expected)) {
+			result.Verdict = "correct"
+		} else {
+			result.Verdict = "incorrect"
+		}
+	}
+	result = s.saveCandyResult(ctx, result)
+	_, _ = s.db.ExecContext(ctx, `UPDATE pelican_candy_configs SET last_run_at=NOW(), next_run_at=NOW() + ($2 || ' minutes')::interval, updated_at=NOW() WHERE id=$1`, c.ID, clampInt(c.IntervalMinutes, 1, 10080))
+	return &result, nil
+}
+
+func (s *PelicanService) saveCandyResult(ctx context.Context, r PelicanCandyResult) PelicanCandyResult {
+	r.CreatedAt = time.Now()
+	err := s.db.QueryRowContext(ctx, `INSERT INTO pelican_candy_results (config_id, group_id, group_name, model, reasoning_effort, question, answer, verdict, error_message, duration_ms) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10) RETURNING id, created_at`,
+		r.ConfigID, r.GroupID, r.GroupName, r.Model, r.ReasoningEffort, r.Question, r.Answer, r.Verdict, r.ErrorMessage, r.DurationMs).Scan(&r.ID, &r.CreatedAt)
+	if err != nil {
+		logger.LegacyPrintf("service.pelican", "save candy result failed: %v", err)
+	}
+	return r
 }
 
 func (s *PelicanService) computePelicanCost(ctx context.Context, model string, usage pelicanUsage) float64 {

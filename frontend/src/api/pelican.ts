@@ -72,10 +72,42 @@ export interface PelicanSelfTest {
   updated_at: string
 }
 
+export interface PelicanCandyConfig {
+  id: number
+  group_id: number
+  group_name: string
+  model: string
+  reasoning_effort: string
+  question: string
+  expected_answer: string
+  enabled: boolean
+  interval_minutes: number
+  next_run_at?: string
+  last_run_at?: string
+  created_at: string
+  updated_at: string
+}
+
+export interface PelicanCandyResult {
+  id: number
+  config_id?: number
+  group_id: number
+  group_name: string
+  model: string
+  reasoning_effort: string
+  question?: string
+  answer?: string
+  verdict: 'correct' | 'incorrect' | 'error' | string
+  error_message?: string
+  duration_ms: number
+  created_at: string
+}
+
 export interface PelicanShowcaseResponse {
   enabled: boolean
   works: PelicanWork[]
   settings: PelicanSettings
+  candy_results?: PelicanCandyResult[]
 }
 
 export const pelicanAdminAPI = {
@@ -123,6 +155,29 @@ export const pelicanAdminAPI = {
   },
   async deleteQuestion(id: number): Promise<void> {
     await apiClient.delete(`/admin/pelican-tests/questions/${id}`)
+  },
+  async listCandyConfigs(): Promise<PelicanCandyConfig[]> {
+    const { data } = await apiClient.get('/admin/pelican-tests/candy/configs')
+    return data
+  },
+  async createCandyConfig(payload: Partial<PelicanCandyConfig>): Promise<PelicanCandyConfig> {
+    const { data } = await apiClient.post('/admin/pelican-tests/candy/configs', payload)
+    return data
+  },
+  async updateCandyConfig(id: number, payload: Partial<PelicanCandyConfig>): Promise<PelicanCandyConfig> {
+    const { data } = await apiClient.put(`/admin/pelican-tests/candy/configs/${id}`, payload)
+    return data
+  },
+  async deleteCandyConfig(id: number): Promise<void> {
+    await apiClient.delete(`/admin/pelican-tests/candy/configs/${id}`)
+  },
+  async runCandyConfig(id: number): Promise<PelicanCandyResult> {
+    const { data } = await apiClient.post(`/admin/pelican-tests/candy/configs/${id}/run`, null, { timeout: 120000 })
+    return data
+  },
+  async listCandyResults(limit = 100): Promise<PelicanCandyResult[]> {
+    const { data } = await apiClient.get('/admin/pelican-tests/candy/results', { params: { limit } })
+    return data
   }
 }
 

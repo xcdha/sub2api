@@ -939,5 +939,11 @@ func registerPelicanRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		pelican.GET("/questions", h.Pelican.AdminListQuestions)
 		pelican.POST("/questions", h.Pelican.AdminCreateQuestion)
 		pelican.DELETE("/questions/:id", h.Pelican.AdminDeleteQuestion)
+		pelican.GET("/candy/configs", h.Pelican.AdminListCandyConfigs)
+		pelican.POST("/candy/configs", h.Pelican.AdminCreateCandyConfig)
+		pelican.PUT("/candy/configs/:id", h.Pelican.AdminUpdateCandyConfig)
+		pelican.DELETE("/candy/configs/:id", h.Pelican.AdminDeleteCandyConfig)
+		pelican.POST("/candy/configs/:id/run", h.Pelican.AdminRunCandyConfig)
+		pelican.GET("/candy/results", h.Pelican.AdminListCandyResults)
 	}
 }
