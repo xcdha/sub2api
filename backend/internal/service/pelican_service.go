@@ -20,12 +20,13 @@ import (
 const defaultPelicanPrompt = "Generate a complete, self-contained animated SVG or HTML+SVG scene of a pelican riding a bicycle. Make the wheels rotate, pedals turn, legs follow the pedals, and keep the frame fixed. Return only the complete HTML or SVG document in a single code block."
 
 type PelicanSettings struct {
-	Enabled          bool    `json:"enabled"`
-	ShowcaseEnabled  bool    `json:"showcase_enabled"`
-	AllowAPIAccess   bool    `json:"allow_api_access"`
-	MaxItems         int     `json:"max_items"`
-	RetentionDays    int     `json:"retention_days"`
-	SelfTestPriceUSD float64 `json:"self_test_price_usd"`
+	Enabled                   bool    `json:"enabled"`
+	ShowcaseEnabled           bool    `json:"showcase_enabled"`
+	AllowAPIAccess            bool    `json:"allow_api_access"`
+	MaxItems                  int     `json:"max_items"`
+	RetentionDays             int     `json:"retention_days"`
+	SelfTestPriceUSD          float64 `json:"self_test_price_usd"`
+	SelfTestFixedPriceEnabled bool    `json:"self_test_fixed_price_enabled"`
 }
 
 type PelicanQuestion struct {
@@ -94,11 +95,19 @@ type PelicanService struct {
 	db             *sql.DB
 	accountRepo    AccountRepository
 	settingService *SettingService
+	pricingService *PricingService
 	httpClient     *http.Client
 }
 
-func NewPelicanService(db *sql.DB, accountRepo AccountRepository, settingService *SettingService) *PelicanService {
-	return &PelicanService{db: db, accountRepo: accountRepo, settingService: settingService, httpClient: &http.Client{Timeout: 180 * time.Second}}
+func NewPelicanService(db *sql.DB, accountRepo AccountRepository, settingService *SettingService, pricingService *PricingService) *PelicanService {
+	return &PelicanService{db: db, accountRepo: accountRepo, settingService: settingService, pricingService: pricingService, httpClient: &http.Client{Timeout: 180 * time.Second}}
+}
+
+type pelicanUsage struct {
+	InputTokens      int64
+	OutputTokens     int64
+	CacheReadTokens  int64
+	CacheWriteTokens int64
 }
 
 // Start launches a lightweight minute scheduler; safe to call once at startup.
@@ -118,8 +127,8 @@ func (s *PelicanService) Start() {
 func (s *PelicanService) GetSettings(ctx context.Context) (*PelicanSettings, error) {
 	cfg := &PelicanSettings{}
 	read := func() error {
-		return s.db.QueryRowContext(ctx, `SELECT enabled, showcase_enabled, allow_api_access, max_items, retention_days, self_test_price_usd FROM pelican_settings WHERE id = 1`).
-			Scan(&cfg.Enabled, &cfg.ShowcaseEnabled, &cfg.AllowAPIAccess, &cfg.MaxItems, &cfg.RetentionDays, &cfg.SelfTestPriceUSD)
+		return s.db.QueryRowContext(ctx, `SELECT enabled, showcase_enabled, allow_api_access, max_items, retention_days, self_test_price_usd, self_test_fixed_price_enabled FROM pelican_settings WHERE id = 1`).
+			Scan(&cfg.Enabled, &cfg.ShowcaseEnabled, &cfg.AllowAPIAccess, &cfg.MaxItems, &cfg.RetentionDays, &cfg.SelfTestPriceUSD, &cfg.SelfTestFixedPriceEnabled)
 	}
 	err := read()
 	if errors.Is(err, sql.ErrNoRows) {
@@ -141,10 +150,10 @@ func (s *PelicanService) UpdateSettings(ctx context.Context, cfg PelicanSettings
 		cfg.SelfTestPriceUSD = 0.05
 	}
 	if _, err := s.db.ExecContext(ctx, `
-		INSERT INTO pelican_settings (id, enabled, showcase_enabled, allow_api_access, max_items, retention_days, self_test_price_usd, updated_at)
-		VALUES (1, $1, $2, $3, $4, $5, $6, NOW())
-		ON CONFLICT (id) DO UPDATE SET enabled=$1, showcase_enabled=$2, allow_api_access=$3, max_items=$4, retention_days=$5, self_test_price_usd=$6, updated_at=NOW()`,
-		cfg.Enabled, cfg.ShowcaseEnabled, cfg.AllowAPIAccess, cfg.MaxItems, cfg.RetentionDays, cfg.SelfTestPriceUSD); err != nil {
+		INSERT INTO pelican_settings (id, enabled, showcase_enabled, allow_api_access, max_items, retention_days, self_test_price_usd, self_test_fixed_price_enabled, updated_at)
+		VALUES (1, $1, $2, $3, $4, $5, $6, $7, NOW())
+		ON CONFLICT (id) DO UPDATE SET enabled=$1, showcase_enabled=$2, allow_api_access=$3, max_items=$4, retention_days=$5, self_test_price_usd=$6, self_test_fixed_price_enabled=$7, updated_at=NOW()`,
+		cfg.Enabled, cfg.ShowcaseEnabled, cfg.AllowAPIAccess, cfg.MaxItems, cfg.RetentionDays, cfg.SelfTestPriceUSD, cfg.SelfTestFixedPriceEnabled); err != nil {
 		return nil, fmt.Errorf("update pelican settings: %w", err)
 	}
 	// 同步公开设置，用户侧边栏据此显隐。
@@ -373,7 +382,7 @@ func (s *PelicanService) runPlan(ctx context.Context, p *PelicanPlan) ([]Pelican
 			p.Model = model
 		}
 		start := time.Now()
-		text, callErr := s.callModel(ctx, acc, model, p.Prompt, normalizePelicanMaxTokens(p.MaxTokens))
+		text, _, callErr := s.callModel(ctx, acc, model, p.Prompt, normalizePelicanMaxTokens(p.MaxTokens))
 		duration := int(time.Since(start).Milliseconds())
 		if callErr != nil {
 			works = append(works, s.saveWork(ctx, p, "failed", "", "svg", duration, callErr.Error()))
@@ -508,6 +517,9 @@ func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int
 	if price < 0 {
 		price = 0
 	}
+	if !cfg.SelfTestFixedPriceEnabled {
+		price = 0
+	}
 	prompt := strings.TrimSpace(customPrompt)
 	if len(prompt) > 32000 {
 		return nil, errors.New("提示词过长")
@@ -529,8 +541,18 @@ func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int
 		return nil, err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if price > 0 {
-		err = tx.QueryRowContext(ctx, `UPDATE users SET balance = balance - $1 WHERE id=$2 AND status='active' AND balance >= $1 RETURNING balance`, price, userID).Scan(&balance)
+	if cfg.SelfTestFixedPriceEnabled {
+		if price > 0 {
+			err = tx.QueryRowContext(ctx, `UPDATE users SET balance = balance - $1 WHERE id=$2 AND status='active' AND balance >= $1 RETURNING balance`, price, userID).Scan(&balance)
+			if err != nil {
+				if errors.Is(err, sql.ErrNoRows) {
+					return nil, errors.New("余额不足")
+				}
+				return nil, err
+			}
+		}
+	} else {
+		err = tx.QueryRowContext(ctx, `SELECT balance FROM users WHERE id=$1 AND status='active' AND balance > 0`, userID).Scan(&balance)
 		if err != nil {
 			if errors.Is(err, sql.ErrNoRows) {
 				return nil, errors.New("余额不足")
@@ -582,7 +604,7 @@ func (s *PelicanService) runSelfTest(id int64) {
 	}
 	acc := &accounts[0]
 	start := time.Now()
-	text, callErr := s.callModel(ctx, acc, t.Model, t.Prompt, normalizePelicanMaxTokens(t.MaxTokens))
+	text, usage, callErr := s.callModel(ctx, acc, t.Model, t.Prompt, normalizePelicanMaxTokens(t.MaxTokens))
 	duration := int(time.Since(start).Milliseconds())
 	if callErr != nil {
 		fail(callErr.Error())
@@ -594,7 +616,17 @@ func (s *PelicanService) runSelfTest(id int64) {
 		return
 	}
 	work := s.insertWork(ctx, nil, t.GroupID, t.GroupName, t.Model, t.ReasoningEffort, t.Prompt, "success", artwork, format, duration, "", "self", &t.UserID)
-	_, _ = s.db.ExecContext(ctx, `UPDATE pelican_self_tests SET status='success', work_id=$2, updated_at=NOW() WHERE id=$1`, id, work.ID)
+	finalCost := t.CostUSD
+	if cfg, cfgErr := s.GetSettings(ctx); cfgErr == nil && !cfg.SelfTestFixedPriceEnabled {
+		finalCost = s.computePelicanCost(ctx, t.Model, usage)
+		if finalCost < 0 {
+			finalCost = 0
+		}
+		if finalCost > 0 {
+			_, _ = s.db.ExecContext(ctx, `UPDATE users SET balance = balance - $1 WHERE id=$2`, finalCost, t.UserID)
+		}
+	}
+	_, _ = s.db.ExecContext(ctx, `UPDATE pelican_self_tests SET status='success', work_id=$2, cost_usd=$3, updated_at=NOW() WHERE id=$1`, id, work.ID, finalCost)
 	s.prune(ctx)
 }
 
@@ -613,14 +645,14 @@ func (s *PelicanService) prune(ctx context.Context) {
 		)`, cfg.MaxItems)
 }
 
-func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, prompt string, maxTokens int) (string, error) {
+func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, prompt string, maxTokens int) (string, pelicanUsage, error) {
 	base := strings.TrimRight(strings.TrimSpace(acc.GetBaseURL()), "/")
 	apiKey := strings.TrimSpace(acc.GetCredential("api_key"))
 	if apiKey == "" {
 		apiKey = strings.TrimSpace(acc.GetCredential("access_token"))
 	}
 	if apiKey == "" {
-		return "", errors.New("账号没有可用的 API Key")
+		return "", pelicanUsage{}, errors.New("账号没有可用的 API Key")
 	}
 	platform := strings.ToLower(acc.Platform)
 	client := s.httpClient
@@ -666,11 +698,11 @@ func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, pro
 	return s.doJSON(ctx, client, http.MethodPost, endpoint, "", body, parseChatText, headers)
 }
 
-func (s *PelicanService) doJSON(ctx context.Context, client *http.Client, method, endpoint, _ string, body any, parse func([]byte) (string, error), headers ...map[string]string) (string, error) {
+func (s *PelicanService) doJSON(ctx context.Context, client *http.Client, method, endpoint, _ string, body any, parse func([]byte) (string, pelicanUsage, error), headers ...map[string]string) (string, pelicanUsage, error) {
 	raw, _ := json.Marshal(body)
 	req, err := http.NewRequestWithContext(ctx, method, endpoint, bytes.NewReader(raw))
 	if err != nil {
-		return "", err
+		return "", pelicanUsage{}, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	for _, set := range headers {
@@ -680,12 +712,12 @@ func (s *PelicanService) doJSON(ctx context.Context, client *http.Client, method
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return "", err
+		return "", pelicanUsage{}, err
 	}
 	defer resp.Body.Close()
 	data, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return "", fmt.Errorf("upstream HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
+		return "", pelicanUsage{}, fmt.Errorf("upstream HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
 	}
 	return parse(data)
 }
@@ -711,21 +743,27 @@ func pelicanChatCompletionsURL(base, platform string) string {
 	return base + "/v1/chat/completions"
 }
 
-func parseAnthropicText(data []byte) (string, error) {
+func parseAnthropicText(data []byte) (string, pelicanUsage, error) {
 	var obj struct {
 		Content []struct {
 			Type string `json:"type"`
 			Text string `json:"text"`
 		} `json:"content"`
+		Usage struct {
+			InputTokens              int64 `json:"input_tokens"`
+			OutputTokens             int64 `json:"output_tokens"`
+			CacheCreationInputTokens int64 `json:"cache_creation_input_tokens"`
+			CacheReadInputTokens     int64 `json:"cache_read_input_tokens"`
+		} `json:"usage"`
 		Error *struct {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(data, &obj); err != nil {
-		return "", err
+		return "", pelicanUsage{}, err
 	}
 	if obj.Error != nil && obj.Error.Message != "" {
-		return "", errors.New(obj.Error.Message)
+		return "", pelicanUsage{}, errors.New(obj.Error.Message)
 	}
 	var b strings.Builder
 	for _, c := range obj.Content {
@@ -734,15 +772,34 @@ func parseAnthropicText(data []byte) (string, error) {
 		}
 	}
 	if b.Len() == 0 {
-		return "", errors.New("上游返回空内容")
+		return "", pelicanUsage{}, errors.New("上游返回空内容")
 	}
-	return b.String(), nil
+	return b.String(), pelicanUsage{
+		InputTokens: obj.Usage.InputTokens, OutputTokens: obj.Usage.OutputTokens,
+		CacheReadTokens: obj.Usage.CacheReadInputTokens, CacheWriteTokens: obj.Usage.CacheCreationInputTokens,
+	}, nil
 }
-
-func parseChatText(data []byte) (string, error) {
+func parseChatText(data []byte) (string, pelicanUsage, error) {
 	var obj map[string]any
 	if err := json.Unmarshal(data, &obj); err != nil {
-		return "", err
+		return "", pelicanUsage{}, err
+	}
+	usage := pelicanUsage{}
+	if u, ok := obj["usage"].(map[string]any); ok {
+		usage.InputTokens = anyInt64(u["prompt_tokens"])
+		usage.OutputTokens = anyInt64(u["completion_tokens"])
+		if usage.InputTokens == 0 {
+			usage.InputTokens = anyInt64(u["input_tokens"])
+		}
+		if usage.OutputTokens == 0 {
+			usage.OutputTokens = anyInt64(u["output_tokens"])
+		}
+		if details, ok := u["prompt_tokens_details"].(map[string]any); ok {
+			usage.CacheReadTokens = anyInt64(details["cached_tokens"])
+		}
+		if details, ok := u["input_tokens_details"].(map[string]any); ok && usage.CacheReadTokens == 0 {
+			usage.CacheReadTokens = anyInt64(details["cached_tokens"])
+		}
 	}
 	if choices, ok := obj["choices"].([]any); ok && len(choices) > 0 {
 		if first, ok := choices[0].(map[string]any); ok {
@@ -750,7 +807,7 @@ func parseChatText(data []byte) (string, error) {
 				if content, ok := msg["content"]; ok {
 					switch v := content.(type) {
 					case string:
-						return v, nil
+						return v, usage, nil
 					case []any:
 						var b strings.Builder
 						for _, part := range v {
@@ -761,18 +818,18 @@ func parseChatText(data []byte) (string, error) {
 							}
 						}
 						if b.Len() > 0 {
-							return b.String(), nil
+							return b.String(), usage, nil
 						}
 					}
 				}
 			}
 			if text, ok := first["text"].(string); ok && text != "" {
-				return text, nil
+				return text, usage, nil
 			}
 		}
 	}
 	if output, ok := obj["output_text"].(string); ok && output != "" {
-		return output, nil
+		return output, usage, nil
 	}
 	if out, ok := obj["output"].([]any); ok {
 		var b strings.Builder
@@ -787,18 +844,33 @@ func parseChatText(data []byte) (string, error) {
 			}
 		}
 		if b.Len() > 0 {
-			return b.String(), nil
+			return b.String(), usage, nil
 		}
 	}
 	if errObj, ok := obj["error"].(map[string]any); ok {
 		if msg, ok := errObj["message"].(string); ok && msg != "" {
-			return "", errors.New(msg)
+			return "", usage, errors.New(msg)
 		}
 	}
-	return "", errors.New("上游返回空内容")
+	return "", usage, errors.New("上游返回空内容")
 }
 
-func parseGeminiText(data []byte) (string, error) {
+func anyInt64(v any) int64 {
+	switch n := v.(type) {
+	case float64:
+		return int64(n)
+	case int64:
+		return n
+	case int:
+		return int64(n)
+	case json.Number:
+		i, _ := n.Int64()
+		return i
+	default:
+		return 0
+	}
+}
+func parseGeminiText(data []byte) (string, pelicanUsage, error) {
 	var obj struct {
 		Candidates []struct {
 			Content struct {
@@ -807,15 +879,20 @@ func parseGeminiText(data []byte) (string, error) {
 				} `json:"parts"`
 			} `json:"content"`
 		} `json:"candidates"`
+		UsageMetadata struct {
+			PromptTokenCount        int64 `json:"promptTokenCount"`
+			CandidatesTokenCount    int64 `json:"candidatesTokenCount"`
+			CachedContentTokenCount int64 `json:"cachedContentTokenCount"`
+		} `json:"usageMetadata"`
 		Error *struct {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
 	if err := json.Unmarshal(data, &obj); err != nil {
-		return "", err
+		return "", pelicanUsage{}, err
 	}
 	if obj.Error != nil && obj.Error.Message != "" {
-		return "", errors.New(obj.Error.Message)
+		return "", pelicanUsage{}, errors.New(obj.Error.Message)
 	}
 	var b strings.Builder
 	for _, c := range obj.Candidates {
@@ -824,9 +901,9 @@ func parseGeminiText(data []byte) (string, error) {
 		}
 	}
 	if b.Len() == 0 {
-		return "", errors.New("上游返回空内容")
+		return "", pelicanUsage{}, errors.New("上游返回空内容")
 	}
-	return b.String(), nil
+	return b.String(), pelicanUsage{InputTokens: obj.UsageMetadata.PromptTokenCount, OutputTokens: obj.UsageMetadata.CandidatesTokenCount, CacheReadTokens: obj.UsageMetadata.CachedContentTokenCount}, nil
 }
 
 var pelicanFenceRe = regexp.MustCompile("(?s)```(?:html|svg|xml)?\\s*(.*?)```")
@@ -861,6 +938,24 @@ func formatOfArtwork(content string) string {
 		return "html"
 	}
 	return "svg"
+}
+
+func (s *PelicanService) computePelicanCost(ctx context.Context, model string, usage pelicanUsage) float64 {
+	if s.pricingService != nil {
+		if p := s.pricingService.GetModelPricing(model); p != nil {
+			cost := float64(usage.InputTokens)*p.InputCostPerToken +
+				float64(usage.OutputTokens)*p.OutputCostPerToken +
+				float64(usage.CacheReadTokens)*p.CacheReadInputTokenCost +
+				float64(usage.CacheWriteTokens)*p.CacheCreationInputTokenCost
+			if cost > 0 {
+				return cost
+			}
+		}
+	}
+	if cfg, err := s.GetSettings(ctx); err == nil {
+		return cfg.SelfTestPriceUSD
+	}
+	return 0
 }
 
 func normalizePelicanMaxTokens(v int) int {

@@ -188,7 +188,7 @@ func initializeApplication(buildInfo handler.BuildInfo) (*Application, error) {
 	channelMonitorV2Repository := repository.NewChannelMonitorV2Repository(db)
 	channelMonitorV2Service := service.ProvideChannelMonitorV2Service(channelMonitorV2Repository, settingService)
 	channelMonitorV2Handler := handler.NewChannelMonitorV2Handler(channelMonitorV2Service, apiKeyService)
-	pelicanService := service.NewPelicanService(db, accountRepository, settingService)
+	pelicanService := service.NewPelicanService(db, accountRepository, settingService, pricingService)
 	pelicanService.Start()
 	pelicanHandler := handler.NewPelicanHandler(pelicanService, apiKeyService)
 	dashboardAggregationRepository := repository.NewDashboardAggregationRepository(db)

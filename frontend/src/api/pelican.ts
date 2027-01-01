@@ -7,6 +7,7 @@ export interface PelicanSettings {
   max_items: number
   retention_days: number
   self_test_price_usd: number
+  self_test_fixed_price_enabled: boolean
 }
 
 export interface PelicanPlan {

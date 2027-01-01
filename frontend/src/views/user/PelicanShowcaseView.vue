@@ -133,7 +133,13 @@
                 </label>
               </div>
               <p class="rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-dark-800 dark:text-gray-300">
-                每次自测固定扣除 <strong>${{ Number(settings.self_test_price_usd || 0).toFixed(3) }}</strong>；失败会自动退回余额。题目从随机题库抽取。
+                <template v-if="settings.self_test_fixed_price_enabled">
+                  每次自测固定扣除 <strong>${{ Number(settings.self_test_price_usd || 0).toFixed(3) }}</strong>；失败会自动退回余额。
+                </template>
+                <template v-else>
+                  本次按实际 Token 用量扣费，生成失败不扣费。
+                </template>
+                题目留空时从随机题库抽取。
               </p>
               <button type="button" class="pelican-btn pelican-primary w-full justify-center" :disabled="submittingSelf" @click="submitSelfTest">
                 {{ submittingSelf ? '提交中…' : '确认发起' }}
@@ -174,7 +180,7 @@ const works = ref<PelicanWork[]>([])
 const selectedGroup = ref('')
 const selectedModel = ref('')
 const previewWork = ref<PelicanWork | null>(null)
-const settings = ref<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05 })
+const settings = ref<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05, self_test_fixed_price_enabled: true })
 const selfTests = ref<PelicanSelfTest[]>([])
 const apiKeys = ref<Array<{ id: number; name: string; group_id: number; group?: { name?: string } }>>([])
 const showSelfDialog = ref(false)

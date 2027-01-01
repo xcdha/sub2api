@@ -36,8 +36,12 @@
             <input v-model="settings.allow_api_access" type="checkbox" />
             <span>允许 API Key 读取作品</span>
           </label>
+          <label class="pelican-check">
+            <input v-model="settings.self_test_fixed_price_enabled" type="checkbox" />
+            <span>固定金额扣费（关闭=按实际 Token 扣费）</span>
+          </label>
           <label class="pelican-field">
-            <span>自测单价（USD/次）</span>
+            <span>固定单价（USD/次）</span>
             <input v-model.number="settings.self_test_price_usd" type="number" min="0" step="0.001" class="input" />
           </label>
           <label class="pelican-field">
@@ -229,7 +233,7 @@ import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
 const appStore = useAppStore()
-const settings = reactive<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05 })
+const settings = reactive<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05, self_test_fixed_price_enabled: true })
 const questions = ref<PelicanQuestion[]>([])
 const newQuestion = reactive({ prompt: '', criteria: '' })
 const addingQuestion = ref(false)
