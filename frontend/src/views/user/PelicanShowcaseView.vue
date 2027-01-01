@@ -108,6 +108,10 @@
                 <span>模型 ID</span>
                 <input v-model="selfForm.model" class="pelican-input" placeholder="例如 gpt-6-astra / claude-opus-5-5" />
               </label>
+              <label class="pelican-field">
+                <span>自定义提示词（留空则从随机题库抽取）</span>
+                <textarea v-model="selfForm.prompt" rows="4" class="pelican-input !h-auto py-2 text-xs" placeholder="例如：生成一个完整的 HTML/SVG 动画，一只鹈鹕在雪地里骑自行车……"></textarea>
+              </label>
               <div class="grid gap-4 sm:grid-cols-2">
                 <label class="pelican-field">
                   <span>推理强度</span>
@@ -175,7 +179,7 @@ const selfTests = ref<PelicanSelfTest[]>([])
 const apiKeys = ref<Array<{ id: number; name: string; group_id: number; group?: { name?: string } }>>([])
 const showSelfDialog = ref(false)
 const submittingSelf = ref(false)
-const selfForm = reactive({ api_key_id: 0, model: '', reasoning_effort: '', max_tokens: 8192 })
+const selfForm = reactive({ api_key_id: 0, model: '', reasoning_effort: '', max_tokens: 8192, prompt: '' })
 let pollTimer: number | null = null
 
 const groupOptions = computed(() => [...new Set(works.value.map((w) => w.group_name).filter(Boolean))].sort())
@@ -253,6 +257,7 @@ async function submitSelfTest() {
       model: selfForm.model.trim(),
       reasoning_effort: selfForm.reasoning_effort,
       max_tokens: selfForm.max_tokens,
+      prompt: selfForm.prompt.trim(),
     })
     selfTests.value.unshift(created)
     showSelfDialog.value = false

@@ -493,7 +493,7 @@ func (s *PelicanService) ListSelfTests(ctx context.Context, userID int64, limit 
 	return out, rows.Err()
 }
 
-func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int64, groupName, model, effort string, apiKeyID int64, maxTokens int) (*PelicanSelfTest, error) {
+func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int64, groupName, model, effort string, apiKeyID int64, maxTokens int, customPrompt string) (*PelicanSelfTest, error) {
 	if userID <= 0 || groupID <= 0 {
 		return nil, errors.New("invalid user or group")
 	}
@@ -508,9 +508,15 @@ func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int
 	if price < 0 {
 		price = 0
 	}
-	prompt, err := s.randomQuestionPrompt(ctx)
-	if err != nil || prompt == "" {
-		prompt = defaultPelicanPrompt
+	prompt := strings.TrimSpace(customPrompt)
+	if len(prompt) > 32000 {
+		return nil, errors.New("提示词过长")
+	}
+	if prompt == "" {
+		prompt, err = s.randomQuestionPrompt(ctx)
+		if err != nil || prompt == "" {
+			prompt = defaultPelicanPrompt
+		}
 	}
 	model = strings.TrimSpace(model)
 	effort = strings.TrimSpace(effort)

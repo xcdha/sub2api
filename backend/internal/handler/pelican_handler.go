@@ -191,6 +191,7 @@ func (h *PelicanHandler) UserCreateSelfTest(c *gin.Context) {
 		Model           string `json:"model"`
 		ReasoningEffort string `json:"reasoning_effort"`
 		MaxTokens       int    `json:"max_tokens"`
+		Prompt          string `json:"prompt"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
@@ -234,7 +235,7 @@ func (h *PelicanHandler) UserCreateSelfTest(c *gin.Context) {
 			return
 		}
 	}
-	t, err := h.svc.CreateSelfTest(c.Request.Context(), subject.UserID, groupID, groupName, req.Model, req.ReasoningEffort, req.APIKeyID, req.MaxTokens)
+	t, err := h.svc.CreateSelfTest(c.Request.Context(), subject.UserID, groupID, groupName, req.Model, req.ReasoningEffort, req.APIKeyID, req.MaxTokens, req.Prompt)
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return

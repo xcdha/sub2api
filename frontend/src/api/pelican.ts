@@ -134,7 +134,7 @@ export const pelicanAPI = {
     const { data } = await apiClient.get('/pelican/self-tests')
     return data
   },
-  async createSelfTest(payload: { api_key_id: number; group_id?: number; model: string; reasoning_effort: string; max_tokens: number }): Promise<PelicanSelfTest> {
+  async createSelfTest(payload: { api_key_id: number; group_id?: number; model: string; reasoning_effort: string; max_tokens: number; prompt?: string }): Promise<PelicanSelfTest> {
     const { data } = await apiClient.post('/pelican/self-tests', payload)
     return data
   }
