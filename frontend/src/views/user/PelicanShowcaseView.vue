@@ -35,7 +35,7 @@
           <div v-for="item in selfTests.slice(0, 6)" :key="item.id" class="pelican-self-row">
             <div class="min-w-0 flex-1">
               <strong class="text-xs">{{ item.model }} · {{ item.group_name || `分组 #${item.group_id}` }}</strong>
-              <p class="mt-0.5 text-[11px] text-gray-500">{{ item.reasoning_effort || 'default' }} · {{ formatTime(item.created_at) }} · 花费 ${{ Number(item.cost_usd || 0).toFixed(3) }}</p>
+              <p class="mt-0.5 text-[11px] text-gray-500">{{ item.reasoning_effort || 'default' }} · {{ item.max_tokens || 24576 }} tokens · {{ formatTime(item.created_at) }} · 花费 ${{ Number(item.cost_usd || 0).toFixed(3) }}</p>
               <p v-if="item.error_message" class="mt-0.5 text-[11px] text-red-500">{{ item.error_message }}</p>
             </div>
             <span class="pelican-self-status" :class="item.status">{{ selfStatusText(item.status) }}</span>
@@ -97,20 +97,37 @@
             </header>
             <div class="space-y-4 p-5">
               <label class="pelican-field">
-                <span>分组</span>
-                <select v-model.number="selfForm.group_id" class="pelican-select w-full">
-                  <option :value="0">选择分组</option>
-                  <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
+                <span>选择我的 API 密钥（使用其绑定分组）</span>
+                <select v-model.number="selfForm.api_key_id" class="pelican-select w-full">
+                  <option :value="0">选择 API 密钥</option>
+                  <option v-for="k in apiKeys" :key="k.id" :value="k.id">{{ keyLabel(k) }}</option>
                 </select>
               </label>
+              <p v-if="!apiKeys.length" class="text-xs text-amber-600">你还没有绑定分组的 API 密钥，请先到「API 密钥」页面创建。</p>
               <label class="pelican-field">
                 <span>模型 ID</span>
                 <input v-model="selfForm.model" class="pelican-input" placeholder="例如 gpt-6-astra / claude-opus-5-5" />
               </label>
-              <label class="pelican-field">
-                <span>推理强度</span>
-                <input v-model="selfForm.reasoning_effort" class="pelican-input" placeholder="low / medium / high" />
-              </label>
+              <div class="grid gap-4 sm:grid-cols-2">
+                <label class="pelican-field">
+                  <span>推理强度</span>
+                  <select v-model="selfForm.reasoning_effort" class="pelican-select w-full">
+                    <option value="">默认</option>
+                    <option value="minimal">minimal</option>
+                    <option value="low">low</option>
+                    <option value="medium">medium</option>
+                    <option value="high">high</option>
+                    <option value="xhigh">xhigh</option>
+                  </select>
+                </label>
+                <label class="pelican-field">
+                  <span>输出上限（Token）</span>
+                  <select v-model.number="selfForm.max_tokens" class="pelican-select w-full">
+                    <option :value="8192">8192 tokens</option>
+                    <option :value="24576">24576 tokens</option>
+                  </select>
+                </label>
+              </div>
               <p class="rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-600 dark:bg-dark-800 dark:text-gray-300">
                 每次自测固定扣除 <strong>${{ Number(settings.self_test_price_usd || 0).toFixed(3) }}</strong>；失败会自动退回余额。题目从随机题库抽取。
               </p>
@@ -141,7 +158,7 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
-import userGroupsAPI from '@/api/groups'
+import keysAPI from '@/api/keys'
 import { pelicanAPI, type PelicanSelfTest, type PelicanSettings, type PelicanWork } from '@/api/pelican'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
@@ -155,10 +172,10 @@ const selectedModel = ref('')
 const previewWork = ref<PelicanWork | null>(null)
 const settings = ref<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05 })
 const selfTests = ref<PelicanSelfTest[]>([])
-const groups = ref<Array<{ id: number; name: string }>>([])
+const apiKeys = ref<Array<{ id: number; name: string; group_id: number; group?: { name?: string } }>>([])
 const showSelfDialog = ref(false)
 const submittingSelf = ref(false)
-const selfForm = reactive({ group_id: 0, model: '', reasoning_effort: '' })
+const selfForm = reactive({ api_key_id: 0, model: '', reasoning_effort: '', max_tokens: 24576 })
 let pollTimer: number | null = null
 
 const groupOptions = computed(() => [...new Set(works.value.map((w) => w.group_name).filter(Boolean))].sort())
@@ -212,23 +229,30 @@ function stopPolling() {
 async function openSelfDialog() {
   showSelfDialog.value = true
   try {
-    const list = await userGroupsAPI.getAvailable()
-    groups.value = (list || []).map((g: any) => ({ id: g.id, name: g.name }))
+    const res = await keysAPI.list(1, 100)
+    const items = (res.items || []) as any[]
+    apiKeys.value = items
+      .filter((k) => k.group_id && k.status === 'active')
+      .map((k) => ({ id: k.id, name: k.name, group_id: k.group_id, group: k.group }))
   } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, '加载分组失败'))
+    appStore.showError(extractApiErrorMessage(err, '加载 API 密钥失败'))
   }
 }
+function keyLabel(k: { name: string; group_id: number; group?: { name?: string } }) {
+  return `${k.name} · ${k.group?.name || `分组 #${k.group_id}`}`
+}
 async function submitSelfTest() {
-  if (!selfForm.group_id || !selfForm.model.trim()) {
-    appStore.showError('请选择分组并填写模型 ID')
+  if (!selfForm.api_key_id || !selfForm.model.trim()) {
+    appStore.showError('请选择自己的 API 密钥并填写模型 ID')
     return
   }
   submittingSelf.value = true
   try {
     const created = await pelicanAPI.createSelfTest({
-      group_id: selfForm.group_id,
+      api_key_id: selfForm.api_key_id,
       model: selfForm.model.trim(),
-      reasoning_effort: selfForm.reasoning_effort.trim(),
+      reasoning_effort: selfForm.reasoning_effort,
+      max_tokens: selfForm.max_tokens,
     })
     selfTests.value.unshift(created)
     showSelfDialog.value = false

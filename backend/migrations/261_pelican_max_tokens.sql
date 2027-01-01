@@ -1,0 +1,4 @@
+-- 鹈鹕测智输出上限与自测 API Key 绑定
+ALTER TABLE pelican_plans ADD COLUMN IF NOT EXISTS max_tokens INTEGER NOT NULL DEFAULT 24576;
+ALTER TABLE pelican_self_tests ADD COLUMN IF NOT EXISTS api_key_id BIGINT;
+ALTER TABLE pelican_self_tests ADD COLUMN IF NOT EXISTS max_tokens INTEGER NOT NULL DEFAULT 24576;

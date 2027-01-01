@@ -1002,6 +1002,7 @@ watch(
 )
 
 onMounted(() => {
+  void appStore.fetchPublicSettings(true)
   void refreshBatchImageAccess()
   if (isAdmin.value) {
     adminSettingsStore.fetch()

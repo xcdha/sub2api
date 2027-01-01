@@ -186,12 +186,31 @@ func (h *PelicanHandler) UserCreateSelfTest(c *gin.Context) {
 		return
 	}
 	var req struct {
+		APIKeyID        int64  `json:"api_key_id"`
 		GroupID         int64  `json:"group_id"`
 		Model           string `json:"model"`
 		ReasoningEffort string `json:"reasoning_effort"`
+		MaxTokens       int    `json:"max_tokens"`
 	}
 	if err := c.ShouldBindJSON(&req); err != nil {
 		response.BadRequest(c, "Invalid request: "+err.Error())
+		return
+	}
+	groupID := req.GroupID
+	groupName := ""
+	if req.APIKeyID > 0 && h.apiKeyService != nil {
+		key, err := h.apiKeyService.GetByID(c.Request.Context(), req.APIKeyID)
+		if err != nil || key == nil || key.UserID != subject.UserID || key.GroupID == nil {
+			response.Forbidden(c, "API 密钥不存在或不属于当前用户")
+			return
+		}
+		groupID = *key.GroupID
+		if key.Group != nil {
+			groupName = key.Group.Name
+		}
+	}
+	if groupID <= 0 {
+		response.BadRequest(c, "请选择自己的 API 密钥")
 		return
 	}
 	if h.apiKeyService != nil {
@@ -202,8 +221,11 @@ func (h *PelicanHandler) UserCreateSelfTest(c *gin.Context) {
 		}
 		allowed := false
 		for i := range groups {
-			if groups[i].ID == req.GroupID {
+			if groups[i].ID == groupID {
 				allowed = true
+				if groupName == "" {
+					groupName = groups[i].Name
+				}
 				break
 			}
 		}
@@ -212,18 +234,7 @@ func (h *PelicanHandler) UserCreateSelfTest(c *gin.Context) {
 			return
 		}
 	}
-	groupName := ""
-	if h.apiKeyService != nil {
-		if groups, err := h.apiKeyService.GetAvailableGroups(c.Request.Context(), subject.UserID); err == nil {
-			for i := range groups {
-				if groups[i].ID == req.GroupID {
-					groupName = groups[i].Name
-					break
-				}
-			}
-		}
-	}
-	t, err := h.svc.CreateSelfTest(c.Request.Context(), subject.UserID, req.GroupID, groupName, req.Model, req.ReasoningEffort)
+	t, err := h.svc.CreateSelfTest(c.Request.Context(), subject.UserID, groupID, groupName, req.Model, req.ReasoningEffort, req.APIKeyID, req.MaxTokens)
 	if err != nil {
 		response.BadRequest(c, err.Error())
 		return

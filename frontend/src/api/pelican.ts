@@ -19,6 +19,7 @@ export interface PelicanPlan {
   enabled: boolean
   interval_minutes: number
   samples: number
+  max_tokens: number
   use_random_question: boolean
   next_run_at?: string
   last_run_at?: string
@@ -60,6 +61,8 @@ export interface PelicanSelfTest {
   model: string
   reasoning_effort: string
   prompt: string
+  api_key_id?: number
+  max_tokens: number
   status: string
   work_id?: number
   cost_usd: number
@@ -131,7 +134,7 @@ export const pelicanAPI = {
     const { data } = await apiClient.get('/pelican/self-tests')
     return data
   },
-  async createSelfTest(payload: { group_id: number; model: string; reasoning_effort: string }): Promise<PelicanSelfTest> {
+  async createSelfTest(payload: { api_key_id: number; group_id?: number; model: string; reasoning_effort: string; max_tokens: number }): Promise<PelicanSelfTest> {
     const { data } = await apiClient.post('/pelican/self-tests', payload)
     return data
   }

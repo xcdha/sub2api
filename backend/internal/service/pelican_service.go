@@ -45,6 +45,8 @@ type PelicanSelfTest struct {
 	Model           string    `json:"model"`
 	ReasoningEffort string    `json:"reasoning_effort"`
 	Prompt          string    `json:"prompt"`
+	APIKeyID        *int64    `json:"api_key_id,omitempty"`
+	MaxTokens       int       `json:"max_tokens"`
 	Status          string    `json:"status"`
 	WorkID          *int64    `json:"work_id,omitempty"`
 	CostUSD         float64   `json:"cost_usd"`
@@ -63,6 +65,7 @@ type PelicanPlan struct {
 	Enabled           bool       `json:"enabled"`
 	IntervalMinutes   int        `json:"interval_minutes"`
 	Samples           int        `json:"samples"`
+	MaxTokens         int        `json:"max_tokens"`
 	UseRandomQuestion bool       `json:"use_random_question"`
 	NextRunAt         *time.Time `json:"next_run_at,omitempty"`
 	LastRunAt         *time.Time `json:"last_run_at,omitempty"`
@@ -88,13 +91,14 @@ type PelicanWork struct {
 }
 
 type PelicanService struct {
-	db          *sql.DB
-	accountRepo AccountRepository
-	httpClient  *http.Client
+	db             *sql.DB
+	accountRepo    AccountRepository
+	settingService *SettingService
+	httpClient     *http.Client
 }
 
-func NewPelicanService(db *sql.DB, accountRepo AccountRepository) *PelicanService {
-	return &PelicanService{db: db, accountRepo: accountRepo, httpClient: &http.Client{Timeout: 180 * time.Second}}
+func NewPelicanService(db *sql.DB, accountRepo AccountRepository, settingService *SettingService) *PelicanService {
+	return &PelicanService{db: db, accountRepo: accountRepo, settingService: settingService, httpClient: &http.Client{Timeout: 180 * time.Second}}
 }
 
 // Start launches a lightweight minute scheduler; safe to call once at startup.
@@ -154,13 +158,14 @@ func (s *PelicanService) UpdateSettings(ctx context.Context, cfg PelicanSettings
 	}
 	_, _ = s.db.ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('pelican_enabled', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, enabled)
 	_, _ = s.db.ExecContext(ctx, `INSERT INTO settings (key, value, updated_at) VALUES ('pelican_sidebar_enabled', $1, NOW()) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_at=NOW()`, sidebar)
+	s.settingService.InvalidateCaches()
 	return s.GetSettings(ctx)
 }
 
 func (s *PelicanService) ListPlans(ctx context.Context) ([]PelicanPlan, error) {
 	rows, err := s.db.QueryContext(ctx, `
 		SELECT id, group_id, group_name, model, reasoning_effort, prompt, enabled,
-		       interval_minutes, samples, use_random_question, next_run_at, last_run_at, created_at, updated_at
+		       interval_minutes, samples, max_tokens, use_random_question, next_run_at, last_run_at, created_at, updated_at
 		FROM pelican_plans ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
@@ -171,7 +176,7 @@ func (s *PelicanService) ListPlans(ctx context.Context) ([]PelicanPlan, error) {
 		var p PelicanPlan
 		var next, last sql.NullTime
 		if err := rows.Scan(&p.ID, &p.GroupID, &p.GroupName, &p.Model, &p.ReasoningEffort, &p.Prompt,
-			&p.Enabled, &p.IntervalMinutes, &p.Samples, &p.UseRandomQuestion, &next, &last, &p.CreatedAt, &p.UpdatedAt); err != nil {
+			&p.Enabled, &p.IntervalMinutes, &p.Samples, &p.MaxTokens, &p.UseRandomQuestion, &next, &last, &p.CreatedAt, &p.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if next.Valid {
@@ -200,12 +205,12 @@ func (s *PelicanService) CreatePlan(ctx context.Context, p PelicanPlan) (*Pelica
 	p.Samples = clampInt(p.Samples, 1, 4)
 	var out PelicanPlan
 	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO pelican_plans (group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, use_random_question, next_run_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,NOW())
-		RETURNING id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, use_random_question, next_run_at, created_at, updated_at`,
-		p.GroupID, p.GroupName, p.Model, strings.TrimSpace(p.ReasoningEffort), p.Prompt, p.Enabled, p.IntervalMinutes, p.Samples, p.UseRandomQuestion).
+		INSERT INTO pelican_plans (group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, max_tokens, use_random_question, next_run_at)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,NOW())
+		RETURNING id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, max_tokens, use_random_question, next_run_at, created_at, updated_at`,
+		p.GroupID, p.GroupName, p.Model, strings.TrimSpace(p.ReasoningEffort), p.Prompt, p.Enabled, p.IntervalMinutes, p.Samples, normalizePelicanMaxTokens(p.MaxTokens), p.UseRandomQuestion).
 		Scan(&out.ID, &out.GroupID, &out.GroupName, &out.Model, &out.ReasoningEffort, &out.Prompt, &out.Enabled,
-			&out.IntervalMinutes, &out.Samples, &out.UseRandomQuestion, &out.NextRunAt, &out.CreatedAt, &out.UpdatedAt)
+			&out.IntervalMinutes, &out.Samples, &out.MaxTokens, &out.UseRandomQuestion, &out.NextRunAt, &out.CreatedAt, &out.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -223,13 +228,13 @@ func (s *PelicanService) UpdatePlan(ctx context.Context, id int64, p PelicanPlan
 	var out PelicanPlan
 	err := s.db.QueryRowContext(ctx, `
 		UPDATE pelican_plans SET group_id=$1, group_name=$2, model=$3, reasoning_effort=$4, prompt=$5,
-		       enabled=$6, interval_minutes=$7, samples=$8, use_random_question=$9, updated_at=NOW()
-		WHERE id=$10
-		RETURNING id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, use_random_question,
+		       enabled=$6, interval_minutes=$7, samples=$8, max_tokens=$9, use_random_question=$10, updated_at=NOW()
+		WHERE id=$11
+		RETURNING id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, max_tokens, use_random_question,
 		          next_run_at, last_run_at, created_at, updated_at`,
-		p.GroupID, p.GroupName, p.Model, strings.TrimSpace(p.ReasoningEffort), p.Prompt, p.Enabled, p.IntervalMinutes, p.Samples, p.UseRandomQuestion, id).
+		p.GroupID, p.GroupName, p.Model, strings.TrimSpace(p.ReasoningEffort), p.Prompt, p.Enabled, p.IntervalMinutes, p.Samples, normalizePelicanMaxTokens(p.MaxTokens), p.UseRandomQuestion, id).
 		Scan(&out.ID, &out.GroupID, &out.GroupName, &out.Model, &out.ReasoningEffort, &out.Prompt, &out.Enabled,
-			&out.IntervalMinutes, &out.Samples, &out.UseRandomQuestion, &out.NextRunAt, &out.LastRunAt, &out.CreatedAt, &out.UpdatedAt)
+			&out.IntervalMinutes, &out.Samples, &out.MaxTokens, &out.UseRandomQuestion, &out.NextRunAt, &out.LastRunAt, &out.CreatedAt, &out.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -303,9 +308,9 @@ func (s *PelicanService) DeleteWork(ctx context.Context, id int64) error {
 func (s *PelicanService) RunPlanNow(ctx context.Context, id int64) ([]PelicanWork, error) {
 	var p PelicanPlan
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples
+		SELECT id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, max_tokens
 		FROM pelican_plans WHERE id=$1`, id).
-		Scan(&p.ID, &p.GroupID, &p.GroupName, &p.Model, &p.ReasoningEffort, &p.Prompt, &p.Enabled, &p.IntervalMinutes, &p.Samples)
+		Scan(&p.ID, &p.GroupID, &p.GroupName, &p.Model, &p.ReasoningEffort, &p.Prompt, &p.Enabled, &p.IntervalMinutes, &p.Samples, &p.MaxTokens)
 	if err != nil {
 		return nil, err
 	}
@@ -368,7 +373,7 @@ func (s *PelicanService) runPlan(ctx context.Context, p *PelicanPlan) ([]Pelican
 			p.Model = model
 		}
 		start := time.Now()
-		text, callErr := s.callModel(ctx, acc, model, p.Prompt)
+		text, callErr := s.callModel(ctx, acc, model, p.Prompt, normalizePelicanMaxTokens(p.MaxTokens))
 		duration := int(time.Since(start).Milliseconds())
 		if callErr != nil {
 			works = append(works, s.saveWork(ctx, p, "failed", "", "svg", duration, callErr.Error()))
@@ -463,7 +468,7 @@ func (s *PelicanService) ListSelfTests(ctx context.Context, userID int64, limit 
 	if limit <= 0 || limit > 100 {
 		limit = 30
 	}
-	rows, err := s.db.QueryContext(ctx, `SELECT id, user_id, group_id, group_name, model, reasoning_effort, prompt, status, work_id, cost_usd, error_message, created_at, updated_at FROM pelican_self_tests WHERE user_id=$1 ORDER BY id DESC LIMIT $2`, userID, limit)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, user_id, group_id, group_name, model, reasoning_effort, prompt, api_key_id, max_tokens, status, work_id, cost_usd, error_message, created_at, updated_at FROM pelican_self_tests WHERE user_id=$1 ORDER BY id DESC LIMIT $2`, userID, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -471,20 +476,24 @@ func (s *PelicanService) ListSelfTests(ctx context.Context, userID int64, limit 
 	out := make([]PelicanSelfTest, 0)
 	for rows.Next() {
 		var t PelicanSelfTest
-		var workID sql.NullInt64
-		if err := rows.Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &t.Status, &workID, &t.CostUSD, &t.ErrorMessage, &t.CreatedAt, &t.UpdatedAt); err != nil {
+		var workID, apiKeyID sql.NullInt64
+		if err := rows.Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &apiKeyID, &t.MaxTokens, &t.Status, &workID, &t.CostUSD, &t.ErrorMessage, &t.CreatedAt, &t.UpdatedAt); err != nil {
 			return nil, err
 		}
 		if workID.Valid {
 			id := workID.Int64
 			t.WorkID = &id
 		}
+		if apiKeyID.Valid {
+			id := apiKeyID.Int64
+			t.APIKeyID = &id
+		}
 		out = append(out, t)
 	}
 	return out, rows.Err()
 }
 
-func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int64, groupName, model, effort string) (*PelicanSelfTest, error) {
+func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int64, groupName, model, effort string, apiKeyID int64, maxTokens int) (*PelicanSelfTest, error) {
 	if userID <= 0 || groupID <= 0 {
 		return nil, errors.New("invalid user or group")
 	}
@@ -524,9 +533,14 @@ func (s *PelicanService) CreateSelfTest(ctx context.Context, userID, groupID int
 		}
 	}
 	var t PelicanSelfTest
-	err = tx.QueryRowContext(ctx, `INSERT INTO pelican_self_tests (user_id, group_id, group_name, model, reasoning_effort, prompt, status, cost_usd) VALUES ($1,$2,$3,$4,$5,$6,'pending',$7) RETURNING id, user_id, group_id, group_name, model, reasoning_effort, prompt, status, cost_usd, created_at, updated_at`,
-		userID, groupID, groupName, model, effort, prompt, price).
-		Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &t.Status, &t.CostUSD, &t.CreatedAt, &t.UpdatedAt)
+	var apiKeyPtr *int64
+	if apiKeyID > 0 {
+		apiKeyPtr = &apiKeyID
+	}
+	maxTokens = normalizePelicanMaxTokens(maxTokens)
+	err = tx.QueryRowContext(ctx, `INSERT INTO pelican_self_tests (user_id, group_id, group_name, model, reasoning_effort, prompt, api_key_id, max_tokens, status, cost_usd) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'pending',$9) RETURNING id, user_id, group_id, group_name, model, reasoning_effort, prompt, api_key_id, max_tokens, status, cost_usd, created_at, updated_at`,
+		userID, groupID, groupName, model, effort, prompt, apiKeyPtr, maxTokens, price).
+		Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &t.APIKeyID, &t.MaxTokens, &t.Status, &t.CostUSD, &t.CreatedAt, &t.UpdatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -541,8 +555,8 @@ func (s *PelicanService) runSelfTest(id int64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	var t PelicanSelfTest
-	err := s.db.QueryRowContext(ctx, `SELECT id, user_id, group_id, group_name, model, reasoning_effort, prompt, status, cost_usd FROM pelican_self_tests WHERE id=$1`, id).
-		Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &t.Status, &t.CostUSD)
+	err := s.db.QueryRowContext(ctx, `SELECT id, user_id, group_id, group_name, model, reasoning_effort, prompt, max_tokens, status, cost_usd FROM pelican_self_tests WHERE id=$1`, id).
+		Scan(&t.ID, &t.UserID, &t.GroupID, &t.GroupName, &t.Model, &t.ReasoningEffort, &t.Prompt, &t.MaxTokens, &t.Status, &t.CostUSD)
 	if err != nil {
 		return
 	}
@@ -562,7 +576,7 @@ func (s *PelicanService) runSelfTest(id int64) {
 	}
 	acc := &accounts[0]
 	start := time.Now()
-	text, callErr := s.callModel(ctx, acc, t.Model, t.Prompt)
+	text, callErr := s.callModel(ctx, acc, t.Model, t.Prompt, normalizePelicanMaxTokens(t.MaxTokens))
 	duration := int(time.Since(start).Milliseconds())
 	if callErr != nil {
 		fail(callErr.Error())
@@ -593,7 +607,7 @@ func (s *PelicanService) prune(ctx context.Context) {
 		)`, cfg.MaxItems)
 }
 
-func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, prompt string) (string, error) {
+func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, prompt string, maxTokens int) (string, error) {
 	base := strings.TrimRight(strings.TrimSpace(acc.GetBaseURL()), "/")
 	apiKey := strings.TrimSpace(acc.GetCredential("api_key"))
 	if apiKey == "" {
@@ -620,7 +634,7 @@ func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, pro
 			}
 			endpoint += sep + "key=" + url.QueryEscape(apiKey)
 		}
-		body := map[string]any{"contents": []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}}}
+		body := map[string]any{"contents": []map[string]any{{"role": "user", "parts": []map[string]string{{"text": prompt}}}}, "generationConfig": map[string]any{"maxOutputTokens": maxTokens}}
 		return s.doJSON(ctx, client, http.MethodPost, endpoint, "", body, parseGeminiText)
 	}
 	if platform == PlatformAnthropic || acc.IsAnthropicProtocol() || strings.Contains(base, "anthropic") {
@@ -631,7 +645,7 @@ func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, pro
 			endpoint = buildAnthropicMessagesURL(base)
 		}
 		body := map[string]any{
-			"model": model, "max_tokens": 32000, "stream": false,
+			"model": model, "max_tokens": maxTokens, "stream": false,
 			"messages": []map[string]string{{"role": "user", "content": prompt}},
 		}
 		headers := map[string]string{"x-api-key": apiKey, "anthropic-version": "2023-06-01"}
@@ -639,7 +653,7 @@ func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, pro
 	}
 	endpoint := pelicanChatCompletionsURL(base, platform)
 	body := map[string]any{
-		"model": model, "stream": false, "max_tokens": 16000,
+		"model": model, "stream": false, "max_tokens": maxTokens,
 		"messages": []map[string]string{{"role": "user", "content": prompt}},
 	}
 	headers := map[string]string{"Authorization": "Bearer " + apiKey}
@@ -841,6 +855,19 @@ func formatOfArtwork(content string) string {
 		return "html"
 	}
 	return "svg"
+}
+
+func normalizePelicanMaxTokens(v int) int {
+	if v <= 0 {
+		return 24576
+	}
+	if v < 1024 {
+		return 1024
+	}
+	if v > 65536 {
+		return 65536
+	}
+	return v
 }
 
 func clampInt(v, lo, hi int) int {
