@@ -381,9 +381,9 @@ func (s *PelicanService) DeleteWork(ctx context.Context, id int64) error {
 func (s *PelicanService) RunPlanNow(ctx context.Context, id int64) ([]PelicanWork, error) {
 	var p PelicanPlan
 	err := s.db.QueryRowContext(ctx, `
-		SELECT id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, max_tokens, candy_enabled
+		SELECT id, group_id, group_name, model, reasoning_effort, prompt, enabled, interval_minutes, samples, max_tokens, use_random_question, candy_enabled
 		FROM pelican_plans WHERE id=$1`, id).
-		Scan(&p.ID, &p.GroupID, &p.GroupName, &p.Model, &p.ReasoningEffort, &p.Prompt, &p.Enabled, &p.IntervalMinutes, &p.Samples, &p.MaxTokens, &p.CandyEnabled)
+		Scan(&p.ID, &p.GroupID, &p.GroupName, &p.Model, &p.ReasoningEffort, &p.Prompt, &p.Enabled, &p.IntervalMinutes, &p.Samples, &p.MaxTokens, &p.UseRandomQuestion, &p.CandyEnabled)
 	if err != nil {
 		return nil, err
 	}
