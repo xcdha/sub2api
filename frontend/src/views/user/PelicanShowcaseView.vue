@@ -95,7 +95,7 @@
                 </div>
                 <p class="mt-1.5 text-[10px] text-gray-500 dark:text-gray-400">{{ candyDetail(work) }}</p>
               </template>
-              <p v-else class="mt-1.5 text-[10px] text-gray-400">该鹈鹕测试未开启糖果测试</p>
+              <p v-else class="mt-1.5 text-[10px] text-gray-400">该组未开启糖果测试</p>
             </div>
           </div>
         </article>
@@ -203,7 +203,7 @@
                     </div>
                     <p class="mt-2 text-xs text-gray-500">{{ candyDetail(previewWork) }}</p>
                   </template>
-                  <p v-else class="mt-2 text-xs text-gray-400">该鹈鹕测试未开启糖果测试。</p>
+                  <p v-else class="mt-2 text-xs text-gray-400">该组未开启糖果测试。</p>
                 </section>
                 <section>
                   <h4>本次提示词</h4>
