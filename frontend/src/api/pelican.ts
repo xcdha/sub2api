@@ -44,6 +44,7 @@ export interface PelicanWork {
   error_message?: string
   source?: string
   candy_enabled?: boolean
+  candy_question?: string
   candy_verdict?: string
   candy_answer?: string
   candy_error?: string
@@ -223,5 +224,8 @@ export const pelicanAPI = {
   async createSelfTest(payload: { api_key_id: number; group_id?: number; model: string; reasoning_effort: string; max_tokens: number; prompt?: string }): Promise<PelicanSelfTest> {
     const { data } = await apiClient.post('/pelican/self-tests', payload)
     return data
+  },
+  async deleteSelfTest(id: number): Promise<void> {
+    await apiClient.delete(`/pelican/self-tests/${id}`)
   }
 }

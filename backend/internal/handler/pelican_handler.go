@@ -389,3 +389,17 @@ func (h *PelicanHandler) AdminDeleteCandyQuestion(c *gin.Context) {
 	}
 	response.Success(c, gin.H{"deleted": true})
 }
+
+func (h *PelicanHandler) UserDeleteSelfTest(c *gin.Context) {
+	subject, ok := middleware.GetAuthSubjectFromContext(c)
+	if !ok {
+		response.Unauthorized(c, "User not authenticated")
+		return
+	}
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	if err := h.svc.DeleteSelfTest(c.Request.Context(), subject.UserID, id); err != nil {
+		response.BadRequest(c, err.Error())
+		return
+	}
+	response.Success(c, gin.H{"deleted": true})
+}

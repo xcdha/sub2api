@@ -39,6 +39,7 @@
               <p v-if="item.error_message" class="mt-0.5 text-[11px] text-red-500">{{ item.error_message }}</p>
             </div>
             <span class="pelican-self-status" :class="item.status">{{ selfStatusText(item.status) }}</span>
+            <button type="button" class="pelican-self-delete" title="清除这条测智记录" @click="deleteSelfTest(item)">清除</button>
           </div>
         </div>
       </section>
@@ -197,6 +198,9 @@
                     <span class="pelican-candy-status" :class="candyStatusClass(previewWork)">{{ candyLabel(previewWork) }}</span>
                   </div>
                   <template v-if="previewWork.candy_enabled">
+                    <div class="mt-2 rounded-lg bg-white/70 px-2.5 py-2 text-[11px] leading-relaxed text-gray-600 dark:bg-white/5 dark:text-gray-300">
+                      <span class="font-semibold text-gray-400">题目：</span>{{ previewWork.candy_question || '未记录' }}
+                    </div>
                     <p class="mt-2 text-xs text-gray-500">{{ candyDetail(previewWork) }}</p>
                   </template>
                   <p v-else class="mt-2 text-xs text-gray-400">该鹈鹕测试未开启糖果测试。</p>
@@ -375,6 +379,17 @@ function candyDetail(work: PelicanWork): string {
   const time = work.candy_checked_at ? ` · ${formatTime(work.candy_checked_at)}` : ''
   return `${answer}${time}`
 }
+async function deleteSelfTest(item: PelicanSelfTest) {
+  if (!window.confirm('清除这条测智记录？对应的自测作品也会一并移除。')) return
+  try {
+    await pelicanAPI.deleteSelfTest(item.id)
+    selfTests.value = selfTests.value.filter((t) => t.id !== item.id)
+    works.value = works.value.filter((w) => !(w.source === 'self' && w.id === item.work_id))
+    appStore.showSuccess('记录已清除')
+  } catch (err) {
+    appStore.showError(extractApiErrorMessage(err, '清除失败'))
+  }
+}
 function selfStatusText(status: string) {
   return { pending: '排队中', running: '生成中', success: '已完成', failed: '失败' }[status] || status
 }
@@ -499,4 +514,7 @@ onBeforeUnmount(stopPolling)
 .pelican-self-status.pending, .pelican-self-status.running { background: #e0f2fe; color: #0369a1; }
 .pelican-self-status.success { background: #dff7ea; color: #158557; }
 .pelican-self-status.failed { background: #fee2e2; color: #b91c1c; }
+.pelican-self-delete { flex: none; border: 1px solid #fecaca; border-radius: 999px; background: #fff5f5; padding: 4px 8px; color: #dc2626; font-size: 10px; font-weight: 600; }
+.pelican-self-delete:hover { background: #fee2e2; }
+:global(html.dark .pelican-self-delete) { border-color: rgba(248,113,113,.35); background: rgba(239,68,68,.12); color: #fca5a5; }
 </style>

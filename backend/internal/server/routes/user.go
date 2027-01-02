@@ -153,6 +153,7 @@ func RegisterUserRoutes(
 		authenticated.GET("/pelican/showcase", h.Pelican.UserShowcase)
 		authenticated.GET("/pelican/self-tests", h.Pelican.UserListSelfTests)
 		authenticated.POST("/pelican/self-tests", h.Pelican.UserCreateSelfTest)
+		authenticated.DELETE("/pelican/self-tests/:id", h.Pelican.UserDeleteSelfTest)
 
 		// 渠道监控（用户只读）
 		monitors := authenticated.Group("/channel-monitors")
