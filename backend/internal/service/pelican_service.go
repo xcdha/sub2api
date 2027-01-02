@@ -484,7 +484,7 @@ func (s *PelicanService) runPlan(ctx context.Context, p *PelicanPlan) ([]Pelican
 			id := p.ID
 			planID = &id
 		}
-		works = append(works, s.insertWork(ctx, planID, p.GroupID, p.GroupName, p.Model, p.ReasoningEffort, p.Prompt, "success", artwork, format, duration, "", "admin", nil, candyEnabled, candyQuestion, candyVerdict, candyAnswer, candyError, candyAt, scorePelicanArtwork(artwork), candyScore))
+		works = append(works, s.insertWork(ctx, planID, p.GroupID, p.GroupName, p.Model, p.ReasoningEffort, p.Prompt, "success", artwork, format, duration, "", "admin", nil, candyEnabled, candyQuestion, candyVerdict, candyAnswer, candyError, candyAt, scorePelicanArtwork(artwork, p.Prompt), candyScore))
 	}
 	_, _ = s.db.ExecContext(ctx, `UPDATE pelican_plans SET last_run_at=NOW(), next_run_at=NOW() + ($2 || ' minutes')::interval, updated_at=NOW() WHERE id=$1`,
 		p.ID, clampInt(p.IntervalMinutes, 1, 10080))
@@ -516,24 +516,25 @@ func (s *PelicanService) insertWork(ctx context.Context, planID *int64, groupID 
 }
 
 func (s *PelicanService) backfillWorkScores(ctx context.Context) {
-	rows, err := s.db.QueryContext(ctx, `SELECT id, content FROM pelican_works WHERE status='success' AND score=0 AND content <> ''`)
+	rows, err := s.db.QueryContext(ctx, `SELECT id, content, prompt FROM pelican_works WHERE status='success' AND score=0 AND content <> ''`)
 	if err != nil {
 		return
 	}
 	type item struct {
 		id      int64
 		content string
+		prompt  string
 	}
 	var items []item
 	for rows.Next() {
 		var it item
-		if rows.Scan(&it.id, &it.content) == nil {
+		if rows.Scan(&it.id, &it.content, &it.prompt) == nil {
 			items = append(items, it)
 		}
 	}
 	rows.Close()
 	for _, it := range items {
-		score := scorePelicanArtwork(it.content)
+		score := scorePelicanArtwork(it.content, it.prompt)
 		if score <= 0 {
 			continue
 		}
@@ -544,83 +545,107 @@ func (s *PelicanService) backfillWorkScores(ctx context.Context) {
 	}
 }
 
-func scorePelicanArtwork(content string) int {
+func scorePelicanArtwork(content, prompt string) int {
 	if strings.TrimSpace(content) == "" {
 		return 0
 	}
 	lower := strings.ToLower(content)
-	score := 55
-	if strings.Contains(lower, "<svg") {
-		score += 10
+	promptLower := strings.ToLower(prompt)
+	score := 100
+
+	// 结构完整性
+	if !strings.Contains(lower, "<svg") && !strings.Contains(lower, "<html") {
+		score -= 25
 	}
-	if strings.Contains(lower, "</svg>") || strings.Contains(lower, "</html>") {
-		score += 4
-	} else {
-		score -= 20
+	if !strings.Contains(lower, "</svg>") && !strings.Contains(lower, "</html>") {
+		score -= 30
 	}
+	if !strings.Contains(lower, "viewbox") {
+		score -= 3
+	}
+	if !strings.Contains(lower, "transform") {
+		score -= 2
+	}
+
+	// 动画要求
 	animations := 0
 	for _, marker := range []string{"@keyframes", "<animate", "animatetransform", "requestanimationframe", "setinterval", "animation:"} {
 		animations += strings.Count(lower, marker)
 	}
-	if animations > 0 {
-		score += 10
-		if animations >= 3 {
-			score += 4
-		}
-		if animations >= 6 {
-			score += 3
-		}
-	} else {
-		score -= 15
+	if animations == 0 {
+		score -= 20
+	} else if animations < 3 {
+		score -= 5
+	} else if animations < 6 {
+		score -= 2
 	}
+
+	// 图形复杂度
 	shapes := 0
 	for _, marker := range []string{"<path", "<circle", "<rect", "<polygon", "<polyline", "<ellipse", "<line", "<g"} {
 		shapes += strings.Count(lower, marker)
 	}
 	switch {
-	case shapes >= 40:
-		score += 12
-	case shapes >= 20:
-		score += 9
-	case shapes >= 8:
-		score += 6
-	case shapes >= 3:
-		score += 3
-	default:
+	case shapes < 10:
+		score -= 15
+	case shapes < 30:
 		score -= 8
+	case shapes < 50:
+		score -= 4
 	}
-	if strings.Contains(lower, "<defs") {
-		score += 2
+
+	// 视觉细节
+	if !strings.Contains(lower, "lineargradient") && !strings.Contains(lower, "radialgradient") {
+		score -= 5
 	}
-	if strings.Contains(lower, "linearGradient") || strings.Contains(lower, "radialgradient") {
-		score += 3
+	if !strings.Contains(lower, "<filter") {
+		score -= 2
 	}
-	if strings.Contains(lower, "<filter") {
-		score += 2
+	if !strings.Contains(lower, "fill") && !strings.Contains(lower, "stroke") {
+		score -= 5
 	}
-	if strings.Contains(lower, "viewbox") {
-		score += 2
+
+	// 内容体量
+	if len(content) < 2000 {
+		score -= 10
+	} else if len(content) < 6000 {
+		score -= 5
 	}
-	if strings.Contains(lower, "transform") {
-		score += 2
+
+	// 占位/异常内容
+	for _, bad := range []string{"lorem ipsum", "todo", "placeholder", "undefined", "nan"} {
+		if strings.Contains(lower, bad) {
+			score -= 8
+		}
 	}
-	if len(content) >= 2000 {
-		score += 3
+
+	// 提示词关键元素匹配（仅对常见主题做扣分）
+	if strings.Contains(promptLower, "鹈鹕") || strings.Contains(promptLower, "pelican") {
+		if !strings.Contains(lower, "鹈鹕") && !strings.Contains(lower, "pelican") {
+			score -= 10
+		}
 	}
-	if len(content) >= 5000 {
-		score += 3
+	if strings.Contains(promptLower, "自行车") || strings.Contains(promptLower, "bicycle") || strings.Contains(promptLower, "bike") {
+		if !strings.Contains(lower, "自行车") && !strings.Contains(lower, "bicycle") && !strings.Contains(lower, "bike") {
+			score -= 8
+		}
 	}
-	if len(content) >= 10000 {
-		score += 2
+	if strings.Contains(promptLower, "鲸鱼") || strings.Contains(promptLower, "whale") {
+		if !strings.Contains(lower, "鲸鱼") && !strings.Contains(lower, "whale") {
+			score -= 10
+		}
 	}
-	if strings.Contains(lower, "鹈鹕") || strings.Contains(lower, "pelican") {
-		score += 3
+	if strings.Contains(promptLower, "彩虹") || strings.Contains(promptLower, "rainbow") {
+		if !strings.Contains(lower, "彩虹") && !strings.Contains(lower, "rainbow") {
+			score -= 8
+		}
 	}
+
 	if score < 0 {
 		score = 0
 	}
-	if score > 100 {
-		score = 100
+	if score > 99 {
+		score = 99
 	}
 	return score
 }
@@ -836,7 +861,7 @@ func (s *PelicanService) runSelfTest(id int64) {
 		fail("模型未返回有效的 HTML/SVG 作品")
 		return
 	}
-	work := s.insertWork(ctx, nil, t.GroupID, t.GroupName, t.Model, t.ReasoningEffort, t.Prompt, "success", artwork, format, duration, "", "self", &t.UserID, false, "", "", "", "", nil, scorePelicanArtwork(artwork), 0)
+	work := s.insertWork(ctx, nil, t.GroupID, t.GroupName, t.Model, t.ReasoningEffort, t.Prompt, "success", artwork, format, duration, "", "self", &t.UserID, false, "", "", "", "", nil, scorePelicanArtwork(artwork, t.Prompt), 0)
 	finalCost := t.CostUSD
 	if cfg, cfgErr := s.GetSettings(ctx); cfgErr == nil && !cfg.SelfTestFixedPriceEnabled {
 		finalCost = s.computePelicanCost(ctx, t.Model, usage)
