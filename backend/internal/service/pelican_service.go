@@ -1,6 +1,7 @@
 package service
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"database/sql"
@@ -1099,11 +1100,129 @@ func (s *PelicanService) callModel(ctx context.Context, acc *Account, model, pro
 	}
 	endpoint := pelicanChatCompletionsURL(base, platform)
 	body := map[string]any{
-		"model": model, "stream": false, "max_tokens": maxTokens,
+		"model": model, "stream": true, "max_tokens": maxTokens,
 		"messages": []map[string]string{{"role": "user", "content": prompt}},
 	}
-	headers := map[string]string{"Authorization": "Bearer " + apiKey}
-	return s.doJSON(ctx, client, http.MethodPost, endpoint, "", body, parseChatText, headers)
+	headers := map[string]string{"Authorization": "Bearer " + apiKey, "Accept": "text/event-stream"}
+	return s.doStreamChat(ctx, endpoint, body, headers)
+}
+
+func (s *PelicanService) doStreamChat(ctx context.Context, endpoint string, body any, headers map[string]string) (string, pelicanUsage, error) {
+	raw, _ := json.Marshal(body)
+	streamCtx := ctx
+	if _, ok := ctx.Deadline(); !ok {
+		var cancel context.CancelFunc
+		streamCtx, cancel = context.WithTimeout(ctx, 6*time.Minute)
+		defer cancel()
+	}
+	req, err := http.NewRequestWithContext(streamCtx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return "", pelicanUsage{}, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	for k, v := range headers {
+		req.Header.Set(k, v)
+	}
+	transport := s.httpClient.Transport
+	if transport == nil {
+		transport = http.DefaultTransport
+	}
+	client := &http.Client{Transport: transport}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", pelicanUsage{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+		return "", pelicanUsage{}, fmt.Errorf("upstream HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(data)))
+	}
+	ct := strings.ToLower(resp.Header.Get("Content-Type"))
+	if !strings.Contains(ct, "text/event-stream") {
+		data, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<20))
+		// Some relays ignore stream=true and return a normal JSON response.
+		if strings.HasPrefix(strings.TrimSpace(string(data)), "{") && strings.Contains(string(data), "choices") && !strings.Contains(string(data), "data:") {
+			return parseChatText(data)
+		}
+		return "", pelicanUsage{}, fmt.Errorf("上游返回了非流式响应: %s", strings.TrimSpace(string(data)))
+	}
+	var out strings.Builder
+	var usage pelicanUsage
+	scanner := bufio.NewScanner(resp.Body)
+	scanner.Buffer(make([]byte, 64*1024), 8<<20)
+	for scanner.Scan() {
+		line := strings.TrimSpace(scanner.Text())
+		if line == "" || strings.HasPrefix(line, ":") || !strings.HasPrefix(line, "data:") {
+			continue
+		}
+		payload := strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+		if payload == "[DONE]" {
+			break
+		}
+		var chunk struct {
+			Choices []struct {
+				Delta struct {
+					Content          string `json:"content"`
+					ReasoningContent string `json:"reasoning_content"`
+				} `json:"delta"`
+				Message struct {
+					Content string `json:"content"`
+				} `json:"message"`
+				FinishReason *string `json:"finish_reason"`
+			} `json:"choices"`
+			Usage *struct {
+				PromptTokens        int64 `json:"prompt_tokens"`
+				CompletionTokens    int64 `json:"completion_tokens"`
+				PromptTokensDetails *struct {
+					CachedTokens int64 `json:"cached_tokens"`
+				} `json:"prompt_tokens_details"`
+				PromptCacheHitTokens    int64 `json:"prompt_cache_hit_tokens"`
+				PromptCacheMissTokens   int64 `json:"prompt_cache_miss_tokens"`
+				CacheReadInputTokens    int64 `json:"cache_read_input_tokens"`
+				CacheCreationInputToken int64 `json:"cache_creation_input_tokens"`
+			} `json:"usage"`
+			Error *struct {
+				Message string `json:"message"`
+			} `json:"error"`
+		}
+		if err := json.Unmarshal([]byte(payload), &chunk); err != nil {
+			continue
+		}
+		if chunk.Error != nil && chunk.Error.Message != "" {
+			return "", usage, errors.New(chunk.Error.Message)
+		}
+		for _, choice := range chunk.Choices {
+			if choice.Delta.Content != "" {
+				out.WriteString(choice.Delta.Content)
+			} else if choice.Message.Content != "" {
+				out.WriteString(choice.Message.Content)
+			}
+		}
+		if chunk.Usage != nil {
+			usage.InputTokens = chunk.Usage.PromptTokens
+			usage.OutputTokens = chunk.Usage.CompletionTokens
+			if chunk.Usage.PromptTokensDetails != nil {
+				usage.CacheReadTokens = chunk.Usage.PromptTokensDetails.CachedTokens
+			}
+			if chunk.Usage.CacheReadInputTokens > 0 {
+				usage.CacheReadTokens = chunk.Usage.CacheReadInputTokens
+			}
+			if chunk.Usage.PromptCacheHitTokens > 0 {
+				usage.CacheReadTokens = chunk.Usage.PromptCacheHitTokens
+			}
+			if chunk.Usage.CacheCreationInputToken > 0 {
+				usage.CacheWriteTokens = chunk.Usage.CacheCreationInputToken
+			}
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return "", usage, err
+	}
+	text := out.String()
+	if strings.TrimSpace(text) == "" {
+		return "", usage, errors.New("上游流式响应为空")
+	}
+	return text, usage, nil
 }
 
 func (s *PelicanService) doJSON(ctx context.Context, client *http.Client, method, endpoint, _ string, body any, parse func([]byte) (string, pelicanUsage, error), headers ...map[string]string) (string, pelicanUsage, error) {
