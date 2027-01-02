@@ -648,8 +648,8 @@ onMounted(loadAll)
 .pelican-badge.off { background: #fff0bd; color: #b35b12; }
 .works-card { overflow: hidden; border-radius: 14px; border: 1px solid #e3ebee; background: #fff; }
 :global(html.dark .works-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.72); }
-.works-preview { height: 150px; border-bottom: 1px solid #eef2f4; background: #fff; padding: 6px; }
-.works-preview iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.works-preview { position: relative; height: 170px; overflow: hidden; border-bottom: 1px solid #eef2f4; background: #fff; padding: 0; }
+.works-preview iframe { position: absolute; left: 0; top: 0; width: 300%; height: 300%; border: 0; pointer-events: none; transform: scale(0.333333); transform-origin: top left; }
 .works-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 14px; text-align: center; background: #fff5f5; color: #b91c1c; font-size: 11px; line-height: 1.5; word-break: break-word; }
 .works-failed strong { font-size: 13px; }
 .works-failed span:last-child { color: #9ca3af; font-size: 10px; }

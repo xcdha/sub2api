@@ -736,9 +736,8 @@ func scorePelicanArtwork(content, prompt string) int {
 		}
 	}
 
-	// 提示词主题匹配 + 主体部件完整性检查（基于 SVG/HTML 源码，不等同于视觉评测）
+	// 提示词主题匹配（仅检查提示词要求的核心主题是否出现在源码文本/标题中）
 	partDeduction := 0
-	hasLabels := strings.Contains(lower, "class=") || strings.Contains(lower, "id=")
 	containsAnyIn := func(text string, tokens ...string) bool {
 		for _, token := range tokens {
 			if strings.Contains(text, token) {
@@ -766,56 +765,9 @@ func scorePelicanArtwork(content, prompt string) int {
 		}
 	}
 	if missingMotifs > 0 {
-		partDeduction += missingMotifs * 5
-		if partDeduction > 12 {
-			partDeduction = 12
-		}
-	}
-	wantPelican := containsAnyIn(promptLower, "鹈鹕", "pelican")
-	wantBike := containsAnyIn(promptLower, "自行车", "bicycle", "bike")
-	if hasLabels && (wantPelican || wantBike) {
-		missing := 0
-		if wantBike && !containsAnyIn(lower, "wheel", "轮") {
-			missing++
-		}
-		if wantBike && !containsAnyIn(lower, "frame", "crank", "pedal", "handlebar", "车架", "踏板", "车把") {
-			missing++
-		}
-		if wantPelican && !containsAnyIn(lower, "beak", "bill", "pouch", "喙", "嘴") {
-			missing++
-		}
-		if wantPelican && !containsAnyIn(lower, "wing", "翅") {
-			missing++
-		}
-		if wantPelican && !containsAnyIn(lower, "leg", "foot", "feet", "腿", "脚") {
-			missing++
-		}
-		if wantPelican && !containsAnyIn(lower, "eye", "眼") {
-			missing++
-		}
-		if missing > 0 {
-			partDeduction += missing * 3
-			if partDeduction > 15 {
-				partDeduction = 15
-			}
-		}
-	}
-	if hasLabels && containsAnyIn(promptLower, "鲸鱼", "whale") {
-		missing := 0
-		if !containsAnyIn(lower, "喷", "spout", "water", "水柱") {
-			missing++
-		}
-		if containsAnyIn(promptLower, "彩虹", "rainbow") && !containsAnyIn(lower, "彩虹", "rainbow") {
-			missing++
-		}
-		if containsAnyIn(promptLower, "云", "cloud") && !containsAnyIn(lower, "云", "cloud") {
-			missing++
-		}
-		if missing > 0 {
-			partDeduction += missing * 3
-			if partDeduction > 15 {
-				partDeduction = 15
-			}
+		partDeduction += missingMotifs * 3
+		if partDeduction > 8 {
+			partDeduction = 8
 		}
 	}
 	score -= partDeduction

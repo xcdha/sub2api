@@ -520,7 +520,7 @@ onBeforeUnmount(() => {
 .pelican-preview-hint { position: absolute; right: 12px; bottom: 12px; z-index: 2; border-radius: 999px; background: rgba(15,23,42,.62); padding: 3px 8px; color: #fff; font-size: 9px; opacity: 0; transition: opacity .2s; }
 .pelican-preview:hover .pelican-preview-hint { opacity: 1; }
 :global(html.dark .pelican-preview) { border-color: rgba(148,163,184,.12); background: #fff; }
-.pelican-preview iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.pelican-preview iframe { position: absolute; left: 0; top: 0; width: 300%; height: 300%; border: 0; pointer-events: none; transform: scale(0.333333); transform-origin: top left; }
 .pelican-preview-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; color: #94a3b8; font-size: 11px; background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.9), rgba(240,246,248,.7)); }
 :global(html.dark .pelican-preview-placeholder) { color: #64748b; background: radial-gradient(circle at 50% 40%, rgba(30,41,59,.9), rgba(15,23,42,.8)); }
 .pelican-card-body { padding: 14px 16px 16px; }
