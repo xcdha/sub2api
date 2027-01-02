@@ -561,10 +561,10 @@ func scorePelicanArtwork(content, prompt string) int {
 		score -= 30
 	}
 	if !strings.Contains(lower, "viewbox") {
-		score -= 3
+		score -= 2
 	}
 	if !strings.Contains(lower, "transform") {
-		score -= 2
+		score -= 1
 	}
 
 	// 动画要求
@@ -575,9 +575,9 @@ func scorePelicanArtwork(content, prompt string) int {
 	if animations == 0 {
 		score -= 20
 	} else if animations < 3 {
-		score -= 5
+		score -= 4
 	} else if animations < 6 {
-		score -= 2
+		score -= 1
 	}
 
 	// 图形复杂度
@@ -587,65 +587,65 @@ func scorePelicanArtwork(content, prompt string) int {
 	}
 	switch {
 	case shapes < 10:
-		score -= 15
+		score -= 12
 	case shapes < 30:
-		score -= 8
+		score -= 6
 	case shapes < 50:
-		score -= 4
+		score -= 2
 	}
 
 	// 视觉细节
 	if !strings.Contains(lower, "lineargradient") && !strings.Contains(lower, "radialgradient") {
-		score -= 5
+		score -= 3
 	}
 	if !strings.Contains(lower, "<filter") {
-		score -= 2
+		score -= 1
 	}
 	if !strings.Contains(lower, "fill") && !strings.Contains(lower, "stroke") {
-		score -= 5
+		score -= 4
 	}
 
 	// 内容体量
 	if len(content) < 2000 {
-		score -= 10
+		score -= 8
 	} else if len(content) < 6000 {
-		score -= 5
+		score -= 3
 	}
 
 	// 占位/异常内容
 	for _, bad := range []string{"lorem ipsum", "todo", "placeholder", "undefined", "nan"} {
 		if strings.Contains(lower, bad) {
-			score -= 8
+			score -= 6
 		}
 	}
 
 	// 提示词关键元素匹配（仅对常见主题做扣分）
 	if strings.Contains(promptLower, "鹈鹕") || strings.Contains(promptLower, "pelican") {
 		if !strings.Contains(lower, "鹈鹕") && !strings.Contains(lower, "pelican") {
-			score -= 10
+			score -= 8
 		}
 	}
 	if strings.Contains(promptLower, "自行车") || strings.Contains(promptLower, "bicycle") || strings.Contains(promptLower, "bike") {
 		if !strings.Contains(lower, "自行车") && !strings.Contains(lower, "bicycle") && !strings.Contains(lower, "bike") {
-			score -= 8
+			score -= 6
 		}
 	}
 	if strings.Contains(promptLower, "鲸鱼") || strings.Contains(promptLower, "whale") {
 		if !strings.Contains(lower, "鲸鱼") && !strings.Contains(lower, "whale") {
-			score -= 10
+			score -= 8
 		}
 	}
 	if strings.Contains(promptLower, "彩虹") || strings.Contains(promptLower, "rainbow") {
 		if !strings.Contains(lower, "彩虹") && !strings.Contains(lower, "rainbow") {
-			score -= 8
+			score -= 6
 		}
 	}
 
 	if score < 0 {
 		score = 0
 	}
-	if score > 99 {
-		score = 99
+	if score > 100 {
+		score = 100
 	}
 	return score
 }

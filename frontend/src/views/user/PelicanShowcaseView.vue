@@ -64,7 +64,7 @@
         <article v-for="work in filteredWorks" :key="work.id" class="pelican-card" role="button" tabindex="0" @click="openPreview(work)" @keydown.enter="openPreview(work)">
           <button type="button" class="pelican-preview" :title="'查看大图'" @click="openPreview(work)">
             <span class="pelican-test-label">鹈鹕测试</span>
-            <span class="pelican-score-corner" :class="scoreClass(work.score)">得分 {{ work.score || '—' }}/100</span>
+            <span class="pelican-score-corner" :class="scoreClass(work.score)" title="基于 SVG/HTML 源码结构与动画特征自动评分，不等同于图像视觉评测或模型智商">得分 {{ work.score || '—' }}/100</span>
             <span class="pelican-preview-hint">点击查看大图</span>
             <iframe
               :srcdoc="work.content"
@@ -193,6 +193,7 @@
                     <div><dt>生成时间</dt><dd>{{ formatTime(previewWork.created_at) }}</dd></div>
                     <div><dt>来源</dt><dd>{{ previewWork.source === 'self' ? '用户自测' : '站方测试' }}</dd></div>
                   </dl>
+                  <p class="mt-2 text-[10px] leading-relaxed text-gray-400">评分基于 SVG/HTML 源码结构与动画特征自动计算，不等同于图像视觉评测或模型智商，仅供参考。</p>
                 </section>
                 <section class="pelican-detail-candy">
                   <div class="flex items-center justify-between gap-2">
