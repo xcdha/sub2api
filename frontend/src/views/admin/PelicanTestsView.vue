@@ -64,34 +64,7 @@
         </div>
       </section>
 
-      <section class="pelican-panel">
-        <div class="pelican-panel-head">
-          <div>
-            <h2>随机题库</h2>
-            <p>分组测试启用「随机题库」时，每轮随机抽取一题；作品会保存当时题面快照。留空题库时使用默认鹈鹕骑行题。</p>
-          </div>
-          <span class="pelican-badge">{{ questions.length }} 道题</span>
-        </div>
-        <div class="space-y-3 p-5">
-          <div class="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
-            <textarea v-model="newQuestion.prompt" rows="2" class="input text-xs" placeholder="新题目提示词，例如：使用内联 SVG 绘制鹈鹕在雨天骑自行车"></textarea>
-            <textarea v-model="newQuestion.criteria" rows="2" class="input text-xs" placeholder="人工复核标准（选填，每行一条）"></textarea>
-            <button type="button" class="btn btn-primary btn-sm self-start" :disabled="addingQuestion" @click="addQuestion">
-              {{ addingQuestion ? '添加中…' : '添加题目' }}
-            </button>
-          </div>
-          <div v-if="questions.length" class="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
-            <div v-for="q in questions" :key="q.id" class="flex items-start justify-between gap-3 px-3 py-2.5">
-              <div class="min-w-0 flex-1">
-                <p class="text-xs text-gray-800 dark:text-gray-100">{{ q.prompt }}</p>
-                <p v-if="q.criteria" class="mt-1 whitespace-pre-wrap text-[11px] text-gray-400">{{ q.criteria }}</p>
-              </div>
-              <button type="button" class="shrink-0 text-[11px] text-red-500 hover:underline" @click="removeQuestion(q)">删除</button>
-            </div>
-          </div>
-          <p v-else class="text-center text-xs text-gray-500">题库为空，当前使用默认鹈鹕骑行题。</p>
-        </div>
-      </section>
+
 
       <section class="pelican-panel">
         <div class="pelican-panel-head">
@@ -125,6 +98,35 @@
               <button type="button" class="btn btn-ghost btn-sm !text-red-600" @click="removePlan(plan)">删除</button>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section class="pelican-panel">
+        <div class="pelican-panel-head">
+          <div>
+            <h2>随机题库</h2>
+            <p>分组测试启用「随机题库」时，每轮随机抽取一题；作品会保存当时题面快照。留空题库时使用默认鹈鹕骑行题。</p>
+          </div>
+          <span class="pelican-badge">{{ questions.length }} 道题</span>
+        </div>
+        <div class="space-y-3 p-5">
+          <div class="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
+            <textarea v-model="newQuestion.prompt" rows="2" class="input text-xs" placeholder="新题目提示词，例如：使用内联 SVG 绘制鹈鹕在雨天骑自行车"></textarea>
+            <textarea v-model="newQuestion.criteria" rows="2" class="input text-xs" placeholder="人工复核标准（选填，每行一条）"></textarea>
+            <button type="button" class="btn btn-primary btn-sm self-start" :disabled="addingQuestion" @click="addQuestion">
+              {{ addingQuestion ? '添加中…' : '添加题目' }}
+            </button>
+          </div>
+          <div v-if="questions.length" class="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
+            <div v-for="q in questions" :key="q.id" class="flex items-start justify-between gap-3 px-3 py-2.5">
+              <div class="min-w-0 flex-1">
+                <p class="text-xs text-gray-800 dark:text-gray-100">{{ q.prompt }}</p>
+                <p v-if="q.criteria" class="mt-1 whitespace-pre-wrap text-[11px] text-gray-400">{{ q.criteria }}</p>
+              </div>
+              <button type="button" class="shrink-0 text-[11px] text-red-500 hover:underline" @click="removeQuestion(q)">删除</button>
+            </div>
+          </div>
+          <p v-else class="text-center text-xs text-gray-500">题库为空，当前使用默认鹈鹕骑行题。</p>
         </div>
       </section>
 
