@@ -195,14 +195,22 @@
           <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             <article v-for="work in pagedWorks" :key="work.id" class="works-card">
               <div class="works-preview">
-                <iframe :srcdoc="work.content" sandbox="allow-scripts" loading="lazy" title="作品预览"></iframe>
+                <iframe v-if="work.status === 'success'" :srcdoc="work.content" sandbox="allow-scripts" loading="lazy" title="作品预览"></iframe>
+                <div v-else class="works-failed">
+                  <strong>生成失败</strong>
+                  <span>{{ work.error_message || '未知错误' }}</span>
+                  <span>{{ formatDuration(work.duration_ms) }}</span>
+                </div>
               </div>
               <div class="p-3">
                 <div class="flex items-center justify-between gap-2">
                   <strong class="truncate text-xs">{{ work.model }}</strong>
                   <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeWork(work)">删除</button>
                 </div>
-                <p class="mt-1 truncate text-[11px] text-gray-500">{{ work.source === 'self' ? '用户自测' : '站方测试' }} · {{ work.group_name }} · {{ work.reasoning_effort || 'default' }} · {{ formatDuration(work.duration_ms) }}</p>
+                <p class="mt-1 truncate text-[11px] text-gray-500">
+                  <span class="pelican-badge mr-1" :class="work.status === 'success' ? 'ok' : 'off'">{{ work.status === 'success' ? '成功' : '失败' }}</span>
+                  {{ work.source === 'self' ? '用户自测' : '站方测试' }} · {{ work.group_name }} · {{ work.reasoning_effort || 'default' }} · {{ formatDuration(work.duration_ms) }}
+                </p>
                 <p class="mt-0.5 text-[10px] text-gray-500">得分 {{ work.score || '—' }}/100 · 糖果 {{ work.candy_enabled ? (work.candy_verdict === 'correct' ? '正常' : work.candy_verdict === 'incorrect' ? '答案异常' : '检测失败') : '未开启' }}</p>
                 <div class="mt-1 flex items-center gap-2 text-[10px] text-gray-400">
                   <span>{{ formatTime(work.created_at) }}</span>
@@ -479,10 +487,17 @@ async function runPlan(plan: PelicanPlan) {
       appStore.showError('该计划已在运行中')
     } else {
       await waitPlanRun(plan.id)
-      appStore.showSuccess('运行已完成，作品已刷新')
     }
     plans.value = await pelicanAdminAPI.listPlans()
     works.value = await pelicanAdminAPI.listWorks(500)
+    if (!res.already_running) {
+      const latest = works.value.find((w) => w.plan_id === plan.id)
+      if (latest && latest.status !== 'success') {
+        appStore.showError(`运行失败：${latest.error_message || '未知错误'}`)
+      } else {
+        appStore.showSuccess('运行已完成，作品已刷新')
+      }
+    }
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '运行失败'))
   } finally {
@@ -624,6 +639,9 @@ onMounted(loadAll)
 :global(html.dark .works-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.72); }
 .works-preview { height: 150px; border-bottom: 1px solid #eef2f4; background: #fff; padding: 6px; }
 .works-preview iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.works-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 14px; text-align: center; background: #fff5f5; color: #b91c1c; font-size: 11px; line-height: 1.5; word-break: break-word; }
+.works-failed strong { font-size: 13px; }
+.works-failed span:last-child { color: #9ca3af; font-size: 10px; }
 .pelican-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(2,6,23,.65); padding: 18px; }
 .pelican-modal-card { width: min(680px, 100%); overflow: hidden; border-radius: 18px; background: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
 :global(html.dark .pelican-modal-card) { background: #0b1220; color: #e2e8f0; }

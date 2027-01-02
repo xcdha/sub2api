@@ -101,7 +101,7 @@ func (h *PelicanHandler) AdminPlanRunStatus(c *gin.Context) {
 func (h *PelicanHandler) AdminListWorks(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "200"))
 	groupID, _ := strconv.ParseInt(c.Query("group_id"), 10, 64)
-	items, err := h.svc.ListWorks(c.Request.Context(), limit, groupID, c.Query("model"))
+	items, err := h.svc.ListAdminWorks(c.Request.Context(), limit, groupID, c.Query("model"))
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return

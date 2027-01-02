@@ -313,6 +313,50 @@ func (s *PelicanService) ListWorks(ctx context.Context, limit int, groupID int64
 	return out, rows.Err()
 }
 
+func (s *PelicanService) ListAdminWorks(ctx context.Context, limit int, groupID int64, model string) ([]PelicanWork, error) {
+	if limit <= 0 || limit > 500 {
+		limit = 200
+	}
+	query := `SELECT id, plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, COALESCE(source,'admin'), candy_enabled, candy_question, candy_verdict, candy_answer, candy_error, candy_checked_at, score, candy_score, created_at
+		FROM pelican_works WHERE 1=1`
+	args := []any{}
+	if groupID > 0 {
+		args = append(args, groupID)
+		query += fmt.Sprintf(" AND group_id=$%d", len(args))
+	}
+	if strings.TrimSpace(model) != "" {
+		args = append(args, strings.TrimSpace(model))
+		query += fmt.Sprintf(" AND model=$%d", len(args))
+	}
+	args = append(args, limit)
+	query += fmt.Sprintf(" ORDER BY created_at DESC LIMIT $%d", len(args))
+	rows, err := s.db.QueryContext(ctx, query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := make([]PelicanWork, 0)
+	for rows.Next() {
+		var w PelicanWork
+		var planID sql.NullInt64
+		var candyAt sql.NullTime
+		if err := rows.Scan(&w.ID, &planID, &w.GroupID, &w.GroupName, &w.Model, &w.ReasoningEffort, &w.Prompt,
+			&w.Content, &w.Format, &w.Status, &w.DurationMs, &w.ErrorMessage, &w.Source, &w.CandyEnabled, &w.CandyQuestion, &w.CandyVerdict, &w.CandyAnswer, &w.CandyError, &candyAt, &w.Score, &w.CandyScore, &w.CreatedAt); err != nil {
+			return nil, err
+		}
+		if planID.Valid {
+			id := planID.Int64
+			w.PlanID = &id
+		}
+		if candyAt.Valid {
+			t := candyAt.Time
+			w.CandyCheckedAt = &t
+		}
+		out = append(out, w)
+	}
+	return out, rows.Err()
+}
+
 func (s *PelicanService) DeleteSelfTest(ctx context.Context, userID, id int64) error {
 	var status string
 	var workID sql.NullInt64
