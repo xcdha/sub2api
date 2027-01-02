@@ -49,6 +49,8 @@ export interface PelicanWork {
   candy_answer?: string
   candy_error?: string
   candy_checked_at?: string
+  score?: number
+  candy_score?: number
   created_at: string
 }
 

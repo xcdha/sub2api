@@ -95,6 +95,8 @@ type PelicanWork struct {
 	CandyAnswer     string     `json:"candy_answer,omitempty"`
 	CandyError      string     `json:"candy_error,omitempty"`
 	CandyCheckedAt  *time.Time `json:"candy_checked_at,omitempty"`
+	Score           int        `json:"score"`
+	CandyScore      int        `json:"candy_score"`
 	CreatedAt       time.Time  `json:"created_at"`
 }
 
@@ -267,7 +269,7 @@ func (s *PelicanService) ListWorks(ctx context.Context, limit int, groupID int64
 	if limit <= 0 || limit > 500 {
 		limit = 200
 	}
-	query := `SELECT id, plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, COALESCE(source,'admin'), candy_enabled, candy_question, candy_verdict, candy_answer, candy_error, candy_checked_at, created_at
+	query := `SELECT id, plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, COALESCE(source,'admin'), candy_enabled, candy_question, candy_verdict, candy_answer, candy_error, candy_checked_at, score, candy_score, created_at
 		FROM pelican_works WHERE status='success'`
 	args := []any{}
 	if groupID > 0 {
@@ -291,7 +293,7 @@ func (s *PelicanService) ListWorks(ctx context.Context, limit int, groupID int64
 		var planID sql.NullInt64
 		var candyAt sql.NullTime
 		if err := rows.Scan(&w.ID, &planID, &w.GroupID, &w.GroupName, &w.Model, &w.ReasoningEffort, &w.Prompt,
-			&w.Content, &w.Format, &w.Status, &w.DurationMs, &w.ErrorMessage, &w.Source, &w.CandyEnabled, &w.CandyQuestion, &w.CandyVerdict, &w.CandyAnswer, &w.CandyError, &candyAt, &w.CreatedAt); err != nil {
+			&w.Content, &w.Format, &w.Status, &w.DurationMs, &w.ErrorMessage, &w.Source, &w.CandyEnabled, &w.CandyQuestion, &w.CandyVerdict, &w.CandyAnswer, &w.CandyError, &candyAt, &w.Score, &w.CandyScore, &w.CreatedAt); err != nil {
 			return nil, err
 		}
 		if planID.Valid {
@@ -357,8 +359,8 @@ func (s *PelicanService) GetWork(ctx context.Context, id int64) (*PelicanWork, e
 	var w PelicanWork
 	var planID sql.NullInt64
 	var candyAt sql.NullTime
-	err := s.db.QueryRowContext(ctx, `SELECT id, plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, COALESCE(source,'admin'), candy_enabled, candy_question, candy_verdict, candy_answer, candy_error, candy_checked_at, created_at FROM pelican_works WHERE id=$1 AND status='success'`, id).
-		Scan(&w.ID, &planID, &w.GroupID, &w.GroupName, &w.Model, &w.ReasoningEffort, &w.Prompt, &w.Content, &w.Format, &w.Status, &w.DurationMs, &w.ErrorMessage, &w.Source, &w.CandyEnabled, &w.CandyQuestion, &w.CandyVerdict, &w.CandyAnswer, &w.CandyError, &candyAt, &w.CreatedAt)
+	err := s.db.QueryRowContext(ctx, `SELECT id, plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, COALESCE(source,'admin'), candy_enabled, candy_question, candy_verdict, candy_answer, candy_error, candy_checked_at, score, candy_score, created_at FROM pelican_works WHERE id=$1 AND status='success'`, id).
+		Scan(&w.ID, &planID, &w.GroupID, &w.GroupName, &w.Model, &w.ReasoningEffort, &w.Prompt, &w.Content, &w.Format, &w.Status, &w.DurationMs, &w.ErrorMessage, &w.Source, &w.CandyEnabled, &w.CandyQuestion, &w.CandyVerdict, &w.CandyAnswer, &w.CandyError, &candyAt, &w.Score, &w.CandyScore, &w.CreatedAt)
 	if err != nil {
 		return nil, err
 	}
@@ -464,9 +466,15 @@ func (s *PelicanService) runPlan(ctx context.Context, p *PelicanPlan) ([]Pelican
 		}
 		candyEnabled := p.CandyEnabled
 		candyQuestion, candyVerdict, candyAnswer, candyError := "", "", "", ""
+		candyScore := 0
 		var candyAt *time.Time
 		if candyEnabled {
 			candyQuestion, candyVerdict, candyAnswer, candyError = s.runWorkCandy(ctx, acc, model)
+			if candyVerdict == "correct" {
+				candyScore = 100
+			} else {
+				candyScore = 0
+			}
 			now := time.Now()
 			candyAt = &now
 		}
@@ -475,7 +483,7 @@ func (s *PelicanService) runPlan(ctx context.Context, p *PelicanPlan) ([]Pelican
 			id := p.ID
 			planID = &id
 		}
-		works = append(works, s.insertWork(ctx, planID, p.GroupID, p.GroupName, p.Model, p.ReasoningEffort, p.Prompt, "success", artwork, format, duration, "", "admin", nil, candyEnabled, candyQuestion, candyVerdict, candyAnswer, candyError, candyAt))
+		works = append(works, s.insertWork(ctx, planID, p.GroupID, p.GroupName, p.Model, p.ReasoningEffort, p.Prompt, "success", artwork, format, duration, "", "admin", nil, candyEnabled, candyQuestion, candyVerdict, candyAnswer, candyError, candyAt, scorePelicanArtwork(artwork), candyScore))
 	}
 	_, _ = s.db.ExecContext(ctx, `UPDATE pelican_plans SET last_run_at=NOW(), next_run_at=NOW() + ($2 || ' minutes')::interval, updated_at=NOW() WHERE id=$1`,
 		p.ID, clampInt(p.IntervalMinutes, 1, 10080))
@@ -489,21 +497,102 @@ func (s *PelicanService) saveWork(ctx context.Context, p *PelicanPlan, status, c
 		id := p.ID
 		planID = &id
 	}
-	return s.insertWork(ctx, planID, p.GroupID, p.GroupName, p.Model, p.ReasoningEffort, p.Prompt, status, content, format, duration, errMsg, "admin", nil, false, "", "", "", "", nil)
+	return s.insertWork(ctx, planID, p.GroupID, p.GroupName, p.Model, p.ReasoningEffort, p.Prompt, status, content, format, duration, errMsg, "admin", nil, false, "", "", "", "", nil, 0, 0)
 }
 
-func (s *PelicanService) insertWork(ctx context.Context, planID *int64, groupID int64, groupName, model, effort, prompt, status, content, format string, duration int, errMsg, source string, userID *int64, candyEnabled bool, candyQuestion, candyVerdict, candyAnswer, candyError string, candyAt *time.Time) PelicanWork {
-	w := PelicanWork{PlanID: planID, GroupID: groupID, GroupName: groupName, Model: model, ReasoningEffort: effort, Prompt: prompt, Content: content, Format: format, Status: status, DurationMs: duration, ErrorMessage: errMsg, Source: source, CandyEnabled: candyEnabled, CandyQuestion: candyQuestion, CandyVerdict: candyVerdict, CandyAnswer: candyAnswer, CandyError: candyError, CandyCheckedAt: candyAt, CreatedAt: time.Now()}
+func (s *PelicanService) insertWork(ctx context.Context, planID *int64, groupID int64, groupName, model, effort, prompt, status, content, format string, duration int, errMsg, source string, userID *int64, candyEnabled bool, candyQuestion, candyVerdict, candyAnswer, candyError string, candyAt *time.Time, score, candyScore int) PelicanWork {
+	w := PelicanWork{PlanID: planID, GroupID: groupID, GroupName: groupName, Model: model, ReasoningEffort: effort, Prompt: prompt, Content: content, Format: format, Status: status, DurationMs: duration, ErrorMessage: errMsg, Source: source, CandyEnabled: candyEnabled, CandyQuestion: candyQuestion, CandyVerdict: candyVerdict, CandyAnswer: candyAnswer, CandyError: candyError, CandyCheckedAt: candyAt, Score: score, CandyScore: candyScore, CreatedAt: time.Now()}
 	err := s.db.QueryRowContext(ctx, `
-		INSERT INTO pelican_works (plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, source, user_id, candy_enabled, candy_question, candy_verdict, candy_answer, candy_error, candy_checked_at)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
+		INSERT INTO pelican_works (plan_id, group_id, group_name, model, reasoning_effort, prompt, content, format, status, duration_ms, error_message, source, user_id, candy_enabled, candy_question, candy_verdict, candy_answer, candy_error, candy_checked_at, score, candy_score)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21)
 		RETURNING id, created_at`,
-		planID, w.GroupID, w.GroupName, w.Model, w.ReasoningEffort, w.Prompt, w.Content, w.Format, w.Status, w.DurationMs, w.ErrorMessage, w.Source, userID, candyEnabled, candyQuestion, candyVerdict, candyAnswer, candyError, candyAt).
+		planID, w.GroupID, w.GroupName, w.Model, w.ReasoningEffort, w.Prompt, w.Content, w.Format, w.Status, w.DurationMs, w.ErrorMessage, w.Source, userID, candyEnabled, candyQuestion, candyVerdict, candyAnswer, candyError, candyAt, score, candyScore).
 		Scan(&w.ID, &w.CreatedAt)
 	if err != nil {
 		logger.LegacyPrintf("service.pelican", "save work failed: %v", err)
 	}
 	return w
+}
+
+func scorePelicanArtwork(content string) int {
+	if strings.TrimSpace(content) == "" {
+		return 0
+	}
+	lower := strings.ToLower(content)
+	score := 55
+	if strings.Contains(lower, "<svg") {
+		score += 10
+	}
+	if strings.Contains(lower, "</svg>") || strings.Contains(lower, "</html>") {
+		score += 4
+	} else {
+		score -= 20
+	}
+	animations := 0
+	for _, marker := range []string{"@keyframes", "<animate", "animatetransform", "requestanimationframe", "setinterval", "animation:"} {
+		animations += strings.Count(lower, marker)
+	}
+	if animations > 0 {
+		score += 10
+		if animations >= 3 {
+			score += 4
+		}
+		if animations >= 6 {
+			score += 3
+		}
+	} else {
+		score -= 15
+	}
+	shapes := 0
+	for _, marker := range []string{"<path", "<circle", "<rect", "<polygon", "<polyline", "<ellipse", "<line", "<g"} {
+		shapes += strings.Count(lower, marker)
+	}
+	switch {
+	case shapes >= 40:
+		score += 12
+	case shapes >= 20:
+		score += 9
+	case shapes >= 8:
+		score += 6
+	case shapes >= 3:
+		score += 3
+	default:
+		score -= 8
+	}
+	if strings.Contains(lower, "<defs") {
+		score += 2
+	}
+	if strings.Contains(lower, "linearGradient") || strings.Contains(lower, "radialgradient") {
+		score += 3
+	}
+	if strings.Contains(lower, "<filter") {
+		score += 2
+	}
+	if strings.Contains(lower, "viewbox") {
+		score += 2
+	}
+	if strings.Contains(lower, "transform") {
+		score += 2
+	}
+	if len(content) >= 2000 {
+		score += 3
+	}
+	if len(content) >= 5000 {
+		score += 3
+	}
+	if len(content) >= 10000 {
+		score += 2
+	}
+	if strings.Contains(lower, "鹈鹕") || strings.Contains(lower, "pelican") {
+		score += 3
+	}
+	if score < 0 {
+		score = 0
+	}
+	if score > 100 {
+		score = 100
+	}
+	return score
 }
 
 func (s *PelicanService) runWorkCandy(ctx context.Context, acc *Account, model string) (string, string, string, string) {
@@ -717,7 +806,7 @@ func (s *PelicanService) runSelfTest(id int64) {
 		fail("模型未返回有效的 HTML/SVG 作品")
 		return
 	}
-	work := s.insertWork(ctx, nil, t.GroupID, t.GroupName, t.Model, t.ReasoningEffort, t.Prompt, "success", artwork, format, duration, "", "self", &t.UserID, false, "", "", "", "", nil)
+	work := s.insertWork(ctx, nil, t.GroupID, t.GroupName, t.Model, t.ReasoningEffort, t.Prompt, "success", artwork, format, duration, "", "self", &t.UserID, false, "", "", "", "", nil, scorePelicanArtwork(artwork), 0)
 	finalCost := t.CostUSD
 	if cfg, cfgErr := s.GetSettings(ctx); cfgErr == nil && !cfg.SelfTestFixedPriceEnabled {
 		finalCost = s.computePelicanCost(ctx, t.Model, usage)

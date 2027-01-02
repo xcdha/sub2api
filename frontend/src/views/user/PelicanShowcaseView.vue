@@ -78,6 +78,7 @@
               <span class="pelican-model">{{ work.model || '未设置模型' }}</span>
               <span v-if="work.reasoning_effort" class="pelican-chip">{{ work.reasoning_effort }}</span>
               <span class="pelican-chip">{{ work.format.toUpperCase() }}</span>
+              <span class="pelican-score-badge" :class="scoreClass(work.score)">得分 {{ work.score || '—' }}/100</span>
             </div>
             <p class="pelican-group">{{ work.group_name || `分组 #${work.group_id}` }}</p>
             <div class="pelican-meta">
@@ -187,6 +188,7 @@
                     <div><dt>模型</dt><dd>{{ previewWork.model || '—' }}</dd></div>
                     <div><dt>推理强度</dt><dd>{{ previewWork.reasoning_effort || '默认' }}</dd></div>
                     <div><dt>输出格式</dt><dd>{{ (previewWork.format || 'svg').toUpperCase() }}</dd></div>
+                    <div><dt>鹈鹕得分</dt><dd>{{ previewWork.score || '—' }}/100</dd></div>
                     <div><dt>生成耗时</dt><dd>{{ formatDuration(previewWork.duration_ms) }}</dd></div>
                     <div><dt>生成时间</dt><dd>{{ formatTime(previewWork.created_at) }}</dd></div>
                     <div><dt>来源</dt><dd>{{ previewWork.source === 'self' ? '用户自测' : '站方测试' }}</dd></div>
@@ -359,6 +361,12 @@ async function submitSelfTest() {
     submittingSelf.value = false
   }
 }
+function scoreClass(score?: number): string {
+  if (typeof score !== 'number' || score <= 0) return 'unknown'
+  if (score >= 85) return 'high'
+  if (score >= 70) return 'mid'
+  return 'low'
+}
 function candyStatusClass(work: PelicanWork): string {
   if (!work.candy_enabled) return 'disabled'
   if (work.candy_verdict === 'correct') return 'correct'
@@ -440,6 +448,11 @@ onBeforeUnmount(stopPolling)
 .pelican-model { border-radius: 7px; background: color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 11%, transparent); padding: 4px 8px; color: rgb(var(--c-primary-700, 15 118 110)); font-size: 12px; font-weight: 700; }
 :global(html.dark .pelican-model) { color: rgb(var(--c-primary-300, 94 234 212)); }
 .pelican-chip { border-radius: 6px; background: #eef2f4; padding: 3px 6px; color: #64748b; font-size: 10px; font-weight: 600; }
+.pelican-score-badge { border-radius: 6px; padding: 3px 7px; font-size: 10px; font-weight: 700; }
+.pelican-score-badge.high { background: #dff7ea; color: #158557; }
+.pelican-score-badge.mid { background: #fff0bd; color: #b35b12; }
+.pelican-score-badge.low { background: #fee2e2; color: #b91c1c; }
+.pelican-score-badge.unknown { background: #eef2f4; color: #64748b; }
 :global(html.dark .pelican-chip) { background: rgba(148,163,184,.14); color: #cbd5e1; }
 .pelican-group { margin: 9px 0 0; font-size: 13px; font-weight: 600; color: #0f172a; }
 :global(html.dark .pelican-group) { color: #f8fafc; }

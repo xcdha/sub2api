@@ -184,6 +184,7 @@
                   <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeWork(work)">删除</button>
                 </div>
                 <p class="mt-1 truncate text-[11px] text-gray-500">{{ work.source === 'self' ? '用户自测' : '站方测试' }} · {{ work.group_name }} · {{ work.reasoning_effort || 'default' }} · {{ formatDuration(work.duration_ms) }}</p>
+                <p class="mt-0.5 text-[10px] text-gray-500">得分 {{ work.score || '—' }}/100 · 糖果 {{ work.candy_enabled ? (work.candy_verdict === 'correct' ? '正常' : work.candy_verdict === 'incorrect' ? '答案异常' : '检测失败') : '未开启' }}</p>
                 <div class="mt-1 flex items-center gap-2 text-[10px] text-gray-400">
                   <span>{{ formatTime(work.created_at) }}</span>
                   <span class="pelican-badge" :class="work.candy_enabled ? (work.candy_verdict === 'correct' ? 'ok' : work.candy_verdict === 'incorrect' ? 'off' : '') : ''">{{ work.candy_enabled ? (work.candy_verdict === 'correct' ? '糖果正常' : work.candy_verdict === 'incorrect' ? '糖果异常' : '糖果失败') : '糖果未开启' }}</span>
