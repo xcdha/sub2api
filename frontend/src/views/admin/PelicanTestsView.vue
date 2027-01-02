@@ -93,8 +93,8 @@
               <p class="mt-1 text-[11px] text-gray-400">最近运行：{{ formatTime(plan.last_run_at) }} · 下次：{{ formatTime(plan.next_run_at) }}</p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
-              <button type="button" class="btn btn-primary btn-sm" :disabled="runningId === plan.id" @click="runPlan(plan)">
-                {{ runningId === plan.id ? '生成中…' : '立即运行' }}
+              <button type="button" class="btn btn-primary btn-sm" :disabled="runningIds.has(plan.id)" @click="runPlan(plan)">
+                {{ runningIds.has(plan.id) ? '生成中…' : '立即运行' }}
               </button>
               <button type="button" class="btn btn-secondary btn-sm" @click="openEdit(plan)">编辑</button>
               <button type="button" class="btn btn-ghost btn-sm !text-red-600" @click="removePlan(plan)">删除</button>
@@ -332,7 +332,7 @@ const totalWorksPages = computed(() => Math.max(1, Math.ceil(works.value.length 
 const works = ref<PelicanWork[]>([])
 const groups = ref<Array<{ id: number; name: string; platform: string }>>([])
 const savingSettings = ref(false)
-const runningId = ref<number | null>(null)
+const runningIds = ref<Set<number>>(new Set())
 const showEditor = ref(false)
 const editingId = ref<number | null>(null)
 const savingPlan = ref(false)
@@ -446,8 +446,10 @@ async function removePlan(plan: PelicanPlan) {
   }
 }
 async function runPlan(plan: PelicanPlan) {
-  if (runningId.value != null) return
-  runningId.value = plan.id
+  if (runningIds.value.has(plan.id)) return
+  const next = new Set(runningIds.value)
+  next.add(plan.id)
+  runningIds.value = next
   try {
     const res = await pelicanAdminAPI.runPlan(plan.id)
     const ok = (res.works || []).filter((w) => w.status === 'success').length
@@ -455,11 +457,13 @@ async function runPlan(plan: PelicanPlan) {
     if (ok > 0) appStore.showSuccess(`已生成 ${ok} 份作品`)
     if (fail.length) appStore.showError(fail[0]?.error_message || '部分作品生成失败')
     plans.value = await pelicanAdminAPI.listPlans()
-    works.value = await pelicanAdminAPI.listWorks(100)
+    works.value = await pelicanAdminAPI.listWorks(500)
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '运行失败'))
   } finally {
-    runningId.value = null
+    const current = new Set(runningIds.value)
+    current.delete(plan.id)
+    runningIds.value = current
   }
 }
 async function clearSelfTests() {
