@@ -63,8 +63,9 @@
         <p>等待后台分组测试生成第一件鹈鹕骑行作品。</p>
       </div>
 
-      <div v-else class="pelican-grid">
-        <article v-for="work in filteredWorks" :key="work.id" class="pelican-card" role="button" tabindex="0" @click="openPreview(work)" @keydown.enter="openPreview(work)">
+      <template v-else>
+      <div class="pelican-grid" @touchstart.passive="onTouchStart" @touchend.passive="onTouchEnd">
+        <article v-for="work in pagedWorks" :key="work.id" class="pelican-card" role="button" tabindex="0" @click="openPreview(work)" @keydown.enter="openPreview(work)">
           <button type="button" class="pelican-preview" :data-work-id="work.id" :title="'查看大图'" @click="openPreview(work)">
             <span class="pelican-test-label">鹈鹕测试</span>
             <span class="pelican-score-corner" :class="scoreClass(work.score)" title="基于 SVG/HTML 源码结构与动画特征自动评分，不等同于图像视觉评测或模型智商">得分 {{ work.score || '—' }}/100</span>
@@ -109,6 +110,12 @@
           </div>
         </article>
       </div>
+      <div v-if="totalWorksPages > 1" class="pelican-pagination">
+        <button type="button" class="pelican-btn" :disabled="worksPage <= 1" @click="worksPage--">上一页</button>
+        <span>第 {{ worksPage }} / {{ totalWorksPages }} 页 · 共 {{ filteredWorks.length }} 件</span>
+        <button type="button" class="pelican-btn" :disabled="worksPage >= totalWorksPages" @click="worksPage++">下一页</button>
+      </div>
+      </template>
 
       <Teleport to="body">
         <div v-if="showSelfDialog" class="pelican-modal" @click.self="showSelfDialog = false">
@@ -276,6 +283,13 @@ const filteredWorks = computed(() =>
     (!selectedModel.value || w.model === selectedModel.value),
   ),
 )
+const worksPage = ref(1)
+const worksPageSize = 6
+const pagedWorks = computed(() => {
+  const start = (worksPage.value - 1) * worksPageSize
+  return filteredWorks.value.slice(start, start + worksPageSize)
+})
+const totalWorksPages = computed(() => Math.max(1, Math.ceil(filteredWorks.value.length / worksPageSize)))
 
 async function load() {
   loading.value = true
@@ -450,6 +464,23 @@ function isRawSvg(work: PelicanWork) {
   const c = (work.content || '').trim().toLowerCase()
   return c.startsWith('<svg') || (c.startsWith('<?xml') && c.includes('<svg'))
 }
+let touchStartX = 0
+let touchStartY = 0
+function onTouchStart(e: TouchEvent) {
+  const t = e.touches[0]
+  if (!t) return
+  touchStartX = t.clientX
+  touchStartY = t.clientY
+}
+function onTouchEnd(e: TouchEvent) {
+  const t = e.changedTouches[0]
+  if (!t) return
+  const dx = t.clientX - touchStartX
+  const dy = t.clientY - touchStartY
+  if (Math.abs(dx) < 60 || Math.abs(dx) < Math.abs(dy) * 1.5) return
+  if (dx < 0 && worksPage.value < totalWorksPages.value) worksPage.value++
+  else if (dx > 0 && worksPage.value > 1) worksPage.value--
+}
 function openPreview(work: PelicanWork) {
   promptCopied.value = false
   previewWork.value = work
@@ -476,7 +507,13 @@ function formatTime(value: string) {
   return d.toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+watch([selectedGroup, selectedModel], () => {
+  worksPage.value = 1
+})
 watch(filteredWorks, () => {
+  if (worksPage.value > totalWorksPages.value) worksPage.value = totalWorksPages.value
+})
+watch([filteredWorks, worksPage], () => {
   visibleWorkIds.value = new Set()
   observeCards()
 })
@@ -511,6 +548,9 @@ onBeforeUnmount(() => {
 :global(html.dark .pelican-hero p) { color: #94a3b8; }
 .pelican-btn, .pelican-select { display: inline-flex; height: 36px; align-items: center; gap: 6px; border-radius: 10px; border: 1px solid #dbe5e8; background: #fff; padding: 0 12px; color: #355267; font-size: 12px; }
 :global(html.dark .pelican-btn), :global(html.dark .pelican-select) { border-color: rgba(148,163,184,.18); background: rgba(255,255,255,.04); color: #cbd5e1; }
+.pelican-pagination { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 8px 0 2px; font-size: 12px; color: #64748b; }
+:global(html.dark .pelican-pagination) { color: #94a3b8; }
+.pelican-pagination .pelican-btn:disabled { opacity: .45; cursor: not-allowed; }
 .pelican-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 20px; }
 .pelican-card { content-visibility: auto; contain-intrinsic-size: 320px 380px; cursor: pointer; overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
 .pelican-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(39,76,90,.13); }
