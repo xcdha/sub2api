@@ -62,17 +62,22 @@
 
       <div v-else class="pelican-grid">
         <article v-for="work in filteredWorks" :key="work.id" class="pelican-card" role="button" tabindex="0" @click="openPreview(work)" @keydown.enter="openPreview(work)">
-          <button type="button" class="pelican-preview" :title="'查看大图'" @click="openPreview(work)">
+          <button type="button" class="pelican-preview" :data-work-id="work.id" :title="'查看大图'" @click="openPreview(work)">
             <span class="pelican-test-label">鹈鹕测试</span>
             <span class="pelican-score-corner" :class="scoreClass(work.score)" title="基于 SVG/HTML 源码结构与动画特征自动评分，不等同于图像视觉评测或模型智商">得分 {{ work.score || '—' }}/100</span>
             <span class="pelican-preview-hint">点击查看大图</span>
             <iframe
+              v-if="!previewWork && visibleWorkIds.has(work.id)"
               :srcdoc="work.content"
               sandbox="allow-scripts"
               loading="lazy"
               tabindex="-1"
               title="鹈鹕骑行作品"
             ></iframe>
+            <div v-else class="pelican-preview-placeholder">
+              <Icon name="play" size="lg" class="h-7 w-7" />
+              <span>点击查看作品</span>
+            </div>
           </button>
           <div class="pelican-card-body">
             <div class="flex flex-wrap items-center gap-1.5">
@@ -178,7 +183,7 @@
             </header>
             <div class="pelican-detail-body">
               <div class="pelican-detail-preview">
-                <iframe :srcdoc="previewWork.content" sandbox="allow-scripts" title="鹈鹕骑行作品大图"></iframe>
+                <iframe :srcdoc="previewWork.content" sandbox="allow-scripts" loading="lazy" title="鹈鹕骑行作品大图"></iframe>
               </div>
               <aside class="pelican-detail-info">
                 <section>
@@ -222,7 +227,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import keysAPI from '@/api/keys'
@@ -238,6 +243,8 @@ const works = ref<PelicanWork[]>([])
 const selectedGroup = ref('')
 const selectedModel = ref('')
 const previewWork = ref<PelicanWork | null>(null)
+const visibleWorkIds = ref<Set<number>>(new Set())
+let cardObserver: IntersectionObserver | null = null
 const settings = ref<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05, self_test_fixed_price_enabled: true })
 const selfTests = ref<PelicanSelfTest[]>([])
 const apiKeys = ref<Array<{ id: number; name: string; group_id: number; group?: { name?: string } }>>([])
@@ -268,11 +275,39 @@ async function load() {
     enabled.value = res.enabled
     settings.value = res.settings || settings.value
     works.value = res.works || []
+    await nextTick()
+    observeCards()
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '加载鹈鹕测智失败'))
   } finally {
     loading.value = false
   }
+}
+
+function observeCards() {
+  if (!cardObserver) {
+    cardObserver = new IntersectionObserver((entries) => {
+      const next = new Set(visibleWorkIds.value)
+      let changed = false
+      for (const entry of entries) {
+        const id = Number((entry.target as HTMLElement).dataset.workId)
+        if (!id) continue
+        if (entry.isIntersecting) {
+          if (!next.has(id)) {
+            next.add(id)
+            changed = true
+          }
+        } else if (next.has(id)) {
+          next.delete(id)
+          changed = true
+        }
+      }
+      if (changed) visibleWorkIds.value = next
+    }, { rootMargin: '240px 0px' })
+  }
+  nextTick(() => {
+    document.querySelectorAll<HTMLElement>('.pelican-preview[data-work-id]').forEach((el) => cardObserver?.observe(el))
+  })
 }
 
 async function loadSelfTests() {
@@ -415,11 +450,20 @@ function formatTime(value: string) {
   return d.toLocaleString(undefined, { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })
 }
 
+watch(filteredWorks, () => {
+  visibleWorkIds.value = new Set()
+  observeCards()
+})
+
 onMounted(() => {
   void load()
   void loadSelfTests()
 })
-onBeforeUnmount(stopPolling)
+onBeforeUnmount(() => {
+  stopPolling()
+  cardObserver?.disconnect()
+  cardObserver = null
+})
 </script>
 
 <style scoped>
@@ -436,7 +480,7 @@ onBeforeUnmount(stopPolling)
 .pelican-btn, .pelican-select { display: inline-flex; height: 36px; align-items: center; gap: 6px; border-radius: 10px; border: 1px solid #dbe5e8; background: #fff; padding: 0 12px; color: #355267; font-size: 12px; }
 :global(html.dark .pelican-btn), :global(html.dark .pelican-select) { border-color: rgba(148,163,184,.18); background: rgba(255,255,255,.04); color: #cbd5e1; }
 .pelican-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 20px; }
-.pelican-card { cursor: pointer; overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
+.pelican-card { content-visibility: auto; contain-intrinsic-size: 320px 380px; cursor: pointer; overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
 .pelican-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(39,76,90,.13); }
 :global(html.dark .pelican-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
 .pelican-preview { position: relative; display: block; width: 100%; height: clamp(300px, 32vw, 380px); cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
@@ -450,6 +494,8 @@ onBeforeUnmount(stopPolling)
 .pelican-preview:hover .pelican-preview-hint { opacity: 1; }
 :global(html.dark .pelican-preview) { border-color: rgba(148,163,184,.12); background: #fff; }
 .pelican-preview iframe { width: 100%; height: 100%; border: 0; pointer-events: none; }
+.pelican-preview-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; color: #94a3b8; font-size: 11px; background: radial-gradient(circle at 50% 40%, rgba(255,255,255,.9), rgba(240,246,248,.7)); }
+:global(html.dark .pelican-preview-placeholder) { color: #64748b; background: radial-gradient(circle at 50% 40%, rgba(30,41,59,.9), rgba(15,23,42,.8)); }
 .pelican-card-body { padding: 14px 16px 16px; }
 .pelican-model { border-radius: 7px; background: color-mix(in srgb, rgb(var(--c-primary-500, 20 184 166)) 11%, transparent); padding: 4px 8px; color: rgb(var(--c-primary-700, 15 118 110)); font-size: 12px; font-weight: 700; }
 :global(html.dark .pelican-model) { color: rgb(var(--c-primary-300, 94 234 212)); }
