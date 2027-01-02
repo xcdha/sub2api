@@ -262,11 +262,13 @@
                 <span>开启糖果测试<span class="block text-[10px] font-normal text-gray-400">每个作品生成后，用同一账号模型做一次糖果测试并绑定到该作品</span></span>
                 <Toggle v-model="form.candy_enabled" />
               </div>
-              <label class="pelican-field">
-                <span>提示词</span>
+              <label v-if="!form.use_random_question" class="pelican-field">
+                <span>固定提示词（留空则使用默认鹈鹕骑行提示词）</span>
                 <textarea v-model="form.prompt" rows="5" class="input font-mono text-xs" placeholder="留空使用默认鹈鹕骑行提示词"></textarea>
               </label>
-              <p class="text-xs text-gray-500">默认提示词会要求模型输出完整的自包含 SVG / HTML 鹈鹕骑行动画。</p>
+              <p v-else class="rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-dark-800 dark:text-gray-400">
+                当前启用随机题库：每轮从题库随机抽题，无需填写固定提示词。
+              </p>
             </div>
             <footer class="flex justify-end gap-2 border-t border-gray-100 px-5 py-4 dark:border-dark-700">
               <button type="button" class="btn btn-secondary btn-sm" @click="showEditor = false">取消</button>
@@ -382,7 +384,7 @@ function openEdit(plan: PelicanPlan) {
     group_name: plan.group_name,
     model: plan.model,
     reasoning_effort: plan.reasoning_effort,
-    prompt: plan.prompt,
+    prompt: plan.use_random_question ? '' : plan.prompt,
     enabled: plan.enabled,
     interval_minutes: plan.interval_minutes,
     samples: plan.samples,

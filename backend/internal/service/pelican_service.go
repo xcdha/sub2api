@@ -214,8 +214,8 @@ func (s *PelicanService) CreatePlan(ctx context.Context, p PelicanPlan) (*Pelica
 	}
 	p.Model = strings.TrimSpace(p.Model)
 	p.Prompt = strings.TrimSpace(p.Prompt)
-	if p.Prompt == "" {
-		p.Prompt = defaultPelicanPrompt
+	if p.UseRandomQuestion {
+		p.Prompt = ""
 	}
 	p.IntervalMinutes = clampInt(p.IntervalMinutes, 1, 10080)
 	p.Samples = clampInt(p.Samples, 1, 4)
@@ -236,8 +236,8 @@ func (s *PelicanService) CreatePlan(ctx context.Context, p PelicanPlan) (*Pelica
 func (s *PelicanService) UpdatePlan(ctx context.Context, id int64, p PelicanPlan) (*PelicanPlan, error) {
 	p.Model = strings.TrimSpace(p.Model)
 	p.Prompt = strings.TrimSpace(p.Prompt)
-	if p.Prompt == "" {
-		p.Prompt = defaultPelicanPrompt
+	if p.UseRandomQuestion {
+		p.Prompt = ""
 	}
 	p.IntervalMinutes = clampInt(p.IntervalMinutes, 1, 10080)
 	p.Samples = clampInt(p.Samples, 1, 4)
@@ -404,7 +404,12 @@ func (s *PelicanService) runPlan(ctx context.Context, p *PelicanPlan) ([]Pelican
 	if p.UseRandomQuestion {
 		if prompt, err := s.randomQuestionPrompt(ctx); err == nil && prompt != "" {
 			p.Prompt = prompt
+		} else {
+			p.Prompt = defaultPelicanPrompt
 		}
+	}
+	if strings.TrimSpace(p.Prompt) == "" {
+		p.Prompt = defaultPelicanPrompt
 	}
 	if len(accounts) == 0 {
 		work := s.saveWork(ctx, p, "failed", "", "svg", 0, "分组下没有可用账号")
