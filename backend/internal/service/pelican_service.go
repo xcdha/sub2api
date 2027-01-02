@@ -440,11 +440,13 @@ func (s *PelicanService) runDue(ctx context.Context) {
 	}
 	rows.Close()
 	for _, id := range ids {
-		c, cancel := context.WithTimeout(ctx, 4*time.Minute)
-		_, err := s.RunPlanNow(c, id)
-		cancel()
+		started, err := s.StartPlanNow(id)
 		if err != nil {
 			logger.LegacyPrintf("service.pelican", "run plan=%d failed: %v", id, err)
+			continue
+		}
+		if !started {
+			logger.LegacyPrintf("service.pelican", "run plan=%d skipped: already running", id)
 		}
 	}
 }

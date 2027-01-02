@@ -89,7 +89,8 @@
                 <span class="pelican-badge">{{ plan.use_random_question ? '随机题库' : '固定提示词' }}</span>
                 <span class="pelican-badge" :class="plan.candy_enabled ? 'ok' : ''">{{ plan.candy_enabled ? '糖果测试开' : '糖果测试关' }}</span>
               </div>
-              <p class="mt-1.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">{{ plan.prompt }}</p>
+              <p v-if="plan.use_random_question" class="mt-1.5 text-xs text-gray-500 dark:text-gray-400">每轮从鹈鹕题库随机抽题</p>
+              <p v-else class="mt-1.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">{{ plan.prompt || '固定提示词为空，将使用默认鹈鹕骑行提示词' }}</p>
               <p class="mt-1 text-[11px] text-gray-400">最近运行：{{ formatTime(plan.last_run_at) }} · 下次：{{ formatTime(plan.next_run_at) }}</p>
             </div>
             <div class="flex shrink-0 items-center gap-2">
@@ -110,9 +111,13 @@
             <h2>鹈鹕题库</h2>
             <p>分组测试启用「随机题库」时，每轮随机抽取一题；作品会保存当时题面快照。留空题库时使用默认鹈鹕骑行题。</p>
           </div>
-          <span class="pelican-badge">{{ questions.length }} 道题</span>
+          <span class="pelican-badge">{{ filteredQuestions.length }} / {{ questions.length }} 道题</span>
         </div>
         <div class="space-y-3 p-5">
+          <div class="flex flex-wrap items-center gap-2">
+            <input v-model="questionSearch" class="input max-w-md text-xs" placeholder="搜索题库题目 / 复核标准..." />
+            <span v-if="questionSearch" class="text-[11px] text-gray-400">匹配 {{ filteredQuestions.length }} 题</span>
+          </div>
           <div class="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
             <textarea v-model="newQuestion.prompt" rows="2" class="input text-xs" placeholder="新题目提示词，例如：使用内联 SVG 绘制鹈鹕在雨天骑自行车"></textarea>
             <textarea v-model="newQuestion.criteria" rows="2" class="input text-xs" placeholder="人工复核标准（选填，每行一条）"></textarea>
@@ -120,22 +125,26 @@
               {{ addingQuestion ? '添加中…' : '添加题目' }}
             </button>
           </div>
-          <div v-if="questions.length" class="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
+          <div v-if="filteredQuestions.length" class="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
             <div v-for="q in pagedQuestions" :key="q.id" class="flex items-start justify-between gap-3 px-3 py-2.5">
               <div class="min-w-0 flex-1">
-                <p class="text-xs text-gray-800 dark:text-gray-100">{{ q.prompt }}</p>
-                <p v-if="q.criteria" class="mt-1 whitespace-pre-wrap text-[11px] text-gray-400">{{ q.criteria }}</p>
+                <p class="whitespace-pre-wrap text-xs text-gray-800 dark:text-gray-100" :class="expandedQuestionIds.has(q.id) ? '' : 'line-clamp-3'">{{ q.prompt }}</p>
+                <button v-if="q.prompt.length > 180 || q.criteria" type="button" class="mt-1 text-[11px] font-medium text-primary-600 hover:underline" @click="toggleQuestion(q.id)">
+                  {{ expandedQuestionIds.has(q.id) ? '收起' : '展开全文与复核标准' }}
+                </button>
+                <p v-if="expandedQuestionIds.has(q.id) && q.criteria" class="mt-1 whitespace-pre-wrap text-[11px] text-gray-400">{{ q.criteria }}</p>
               </div>
               <button type="button" class="shrink-0 text-[11px] text-red-500 hover:underline" @click="removeQuestion(q)">删除</button>
             </div>
           </div>
-          <div v-if="questions.length" class="flex items-center justify-between gap-3 pt-2 text-xs text-gray-500">
+          <div v-if="filteredQuestions.length" class="flex items-center justify-between gap-3 pt-2 text-xs text-gray-500">
             <span>第 {{ questionPage }} / {{ totalQuestionPages }} 页 · 每页 {{ questionPageSize }} 题</span>
             <div class="flex items-center gap-2">
               <button type="button" class="btn btn-secondary btn-sm" :disabled="questionPage <= 1" @click="questionPage--">上一页</button>
               <button type="button" class="btn btn-secondary btn-sm" :disabled="questionPage >= totalQuestionPages" @click="questionPage++">下一页</button>
             </div>
           </div>
+          <p v-else-if="questions.length" class="text-center text-xs text-gray-500">没有匹配的题目。</p>
           <p v-else class="text-center text-xs text-gray-500">题库为空，当前使用默认鹈鹕骑行题。</p>
         </div>
       </section>
@@ -295,7 +304,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -316,11 +325,18 @@ const clearingSelfTests = ref(false)
 const adminTab = ref<'config' | 'pelican' | 'candy' | 'records'>('config')
 const questionPage = ref(1)
 const questionPageSize = 10
+const questionSearch = ref('')
+const expandedQuestionIds = ref<Set<number>>(new Set())
+const filteredQuestions = computed(() => {
+  const kw = questionSearch.value.trim().toLowerCase()
+  if (!kw) return questions.value
+  return questions.value.filter((q) => `${q.prompt} ${q.criteria || ''}`.toLowerCase().includes(kw))
+})
 const pagedQuestions = computed(() => {
   const start = (questionPage.value - 1) * questionPageSize
-  return questions.value.slice(start, start + questionPageSize)
+  return filteredQuestions.value.slice(start, start + questionPageSize)
 })
-const totalQuestionPages = computed(() => Math.max(1, Math.ceil(questions.value.length / questionPageSize)))
+const totalQuestionPages = computed(() => Math.max(1, Math.ceil(filteredQuestions.value.length / questionPageSize)))
 const worksPage = ref(1)
 const worksPageSize = 12
 const plans = ref<PelicanPlan[]>([])
@@ -525,6 +541,15 @@ async function removeCandyQuestion(q: PelicanCandyQuestion) {
     appStore.showError(extractApiErrorMessage(err, '删除失败'))
   }
 }
+function toggleQuestion(id: number) {
+  const next = new Set(expandedQuestionIds.value)
+  if (next.has(id)) next.delete(id)
+  else next.add(id)
+  expandedQuestionIds.value = next
+}
+watch(questionSearch, () => {
+  questionPage.value = 1
+})
 async function addQuestion() {
   if (!newQuestion.prompt.trim()) {
     appStore.showError('请填写题目提示词')

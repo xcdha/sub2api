@@ -32,7 +32,7 @@
           <span v-if="settings.allow_api_access" class="pelican-api-hint">API: GET /api/v1/public/pelican-showcase</span>
         </div>
         <div class="mt-3 space-y-2">
-          <div v-for="item in selfTests.slice(0, 6)" :key="item.id" class="pelican-self-row">
+          <div v-for="item in (selfExpanded ? selfTests : selfTests.slice(0, 6))" :key="item.id" class="pelican-self-row">
             <div class="min-w-0 flex-1">
               <strong class="text-xs">{{ item.model }} · {{ item.group_name || `分组 #${item.group_id}` }}</strong>
               <p class="mt-0.5 text-[11px] text-gray-500">{{ item.reasoning_effort || 'default' }} · {{ item.max_tokens || 8192 }} tokens · {{ formatTime(item.created_at) }} · 花费 ${{ Number(item.cost_usd || 0).toFixed(3) }}</p>
@@ -41,6 +41,9 @@
             <span class="pelican-self-status" :class="item.status">{{ selfStatusText(item.status) }}</span>
             <button type="button" class="pelican-self-delete" title="清除这条测智记录" @click="deleteSelfTest(item)">清除</button>
           </div>
+          <button v-if="selfTests.length > 6" type="button" class="mt-2 w-full rounded-xl border border-gray-200 py-2 text-xs font-semibold text-gray-500 hover:bg-gray-50 dark:border-dark-700 dark:hover:bg-dark-800" @click="selfExpanded = !selfExpanded">
+            {{ selfExpanded ? '收起记录' : `展开全部 ${selfTests.length} 条记录` }}
+          </button>
         </div>
       </section>
 
@@ -83,7 +86,7 @@
             <div class="flex flex-wrap items-center gap-1.5">
               <span class="pelican-model">{{ work.model || '未设置模型' }}</span>
               <span v-if="work.reasoning_effort" class="pelican-chip">{{ work.reasoning_effort }}</span>
-              <span class="pelican-chip">{{ work.format.toUpperCase() }}</span>
+              <span class="pelican-chip">{{ (work.format || 'svg').toUpperCase() }}</span>
             </div>
             <p class="pelican-group">{{ work.group_name || `分组 #${work.group_id}` }}</p>
             <div class="pelican-meta">
@@ -214,7 +217,10 @@
                   <p v-else class="mt-2 text-xs text-gray-400">该组未开启糖果测试。</p>
                 </section>
                 <section>
-                  <h4>本次提示词</h4>
+                  <div class="flex items-center justify-between gap-2">
+                    <h4>本次提示词</h4>
+                    <button type="button" class="pelican-copy-btn" @click="copyPrompt">{{ promptCopied ? '已复制' : '复制提示词' }}</button>
+                  </div>
                   <pre class="pelican-prompt-box">{{ previewWork.prompt || '—' }}</pre>
                 </section>
               </aside>
@@ -243,6 +249,8 @@ const works = ref<PelicanWork[]>([])
 const selectedGroup = ref('')
 const selectedModel = ref('')
 const previewWork = ref<PelicanWork | null>(null)
+const selfExpanded = ref(false)
+const promptCopied = ref(false)
 const visibleWorkIds = ref<Set<number>>(new Set())
 let cardObserver: IntersectionObserver | null = null
 const settings = ref<PelicanSettings>({ enabled: true, showcase_enabled: true, allow_api_access: true, max_items: 40, retention_days: 30, self_test_price_usd: 0.05, self_test_fixed_price_enabled: true })
@@ -438,7 +446,20 @@ function selfStatusText(status: string) {
   return { pending: '排队中', running: '生成中', success: '已完成', failed: '失败' }[status] || status
 }
 function openPreview(work: PelicanWork) {
+  promptCopied.value = false
   previewWork.value = work
+}
+async function copyPrompt() {
+  const text = previewWork.value?.prompt || ''
+  if (!text) return
+  try {
+    await navigator.clipboard.writeText(text)
+    promptCopied.value = true
+    window.setTimeout(() => { promptCopied.value = false }, 1800)
+  } catch { /* ignore */ }
+}
+function onGlobalKeydown(e: KeyboardEvent) {
+  if (e.key === 'Escape' && previewWork.value) previewWork.value = null
 }
 function formatDuration(ms: number) {
   if (!ms) return '—'
@@ -454,15 +475,21 @@ watch(filteredWorks, () => {
   visibleWorkIds.value = new Set()
   observeCards()
 })
+watch(previewWork, (work) => {
+  document.body.style.overflow = work ? 'hidden' : ''
+})
 
 onMounted(() => {
   void load()
   void loadSelfTests()
+  window.addEventListener('keydown', onGlobalKeydown)
 })
 onBeforeUnmount(() => {
   stopPolling()
   cardObserver?.disconnect()
   cardObserver = null
+  document.body.style.overflow = ''
+  window.removeEventListener('keydown', onGlobalKeydown)
 })
 </script>
 
@@ -535,6 +562,9 @@ onBeforeUnmount(() => {
 :global(html.dark .pelican-detail-grid dd) { color: #f8fafc; }
 .pelican-detail-candy { border-radius: 14px; background: #f8fbfc; padding: 12px !important; border: 1px solid #e3ecef !important; }
 :global(html.dark .pelican-detail-candy) { background: rgba(30,41,59,.5); border-color: rgba(148,163,184,.15) !important; }
+.pelican-copy-btn { border-radius: 999px; border: 1px solid #e2e8f0; background: #fff; padding: 3px 8px; color: #64748b; font-size: 10px; font-weight: 600; cursor: pointer; }
+.pelican-copy-btn:hover { background: #f1f5f9; }
+:global(html.dark .pelican-copy-btn) { border-color: rgba(148,163,184,.25); background: rgba(15,23,42,.6); color: #cbd5e1; }
 .pelican-prompt-box { max-height: 180px; overflow-y: auto; margin: 0; border-radius: 10px; background: #f8fafc; padding: 10px; color: #475569; font-size: 11px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
 :global(html.dark .pelican-prompt-box) { background: rgba(255,255,255,.04); color: #cbd5e1; }
 @media (max-width: 900px) {
