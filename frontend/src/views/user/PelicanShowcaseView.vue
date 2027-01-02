@@ -199,7 +199,7 @@
                   </div>
                   <template v-if="previewWork.candy_enabled">
                     <div class="mt-2 rounded-lg bg-white/70 px-2.5 py-2 text-[11px] leading-relaxed text-gray-600 dark:bg-white/5 dark:text-gray-300">
-                      <span class="font-semibold text-gray-400">题目：</span>{{ previewWork.candy_question || '未记录' }}
+                      <span class="font-semibold text-gray-400">题目：</span>{{ previewWork.candy_question || '历史记录未保存题目' }}
                     </div>
                     <p class="mt-2 text-xs text-gray-500">{{ candyDetail(previewWork) }}</p>
                   </template>
