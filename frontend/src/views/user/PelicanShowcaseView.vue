@@ -64,6 +64,7 @@
         <article v-for="work in filteredWorks" :key="work.id" class="pelican-card" role="button" tabindex="0" @click="openPreview(work)" @keydown.enter="openPreview(work)">
           <button type="button" class="pelican-preview" :title="'查看大图'" @click="openPreview(work)">
             <span class="pelican-test-label">鹈鹕测试</span>
+            <span class="pelican-score-corner" :class="scoreClass(work.score)">得分 {{ work.score || '—' }}/100</span>
             <span class="pelican-preview-hint">点击查看大图</span>
             <iframe
               :srcdoc="work.content"
@@ -78,7 +79,6 @@
               <span class="pelican-model">{{ work.model || '未设置模型' }}</span>
               <span v-if="work.reasoning_effort" class="pelican-chip">{{ work.reasoning_effort }}</span>
               <span class="pelican-chip">{{ work.format.toUpperCase() }}</span>
-              <span class="pelican-score-badge" :class="scoreClass(work.score)">得分 {{ work.score || '—' }}/100</span>
             </div>
             <p class="pelican-group">{{ work.group_name || `分组 #${work.group_id}` }}</p>
             <div class="pelican-meta">
@@ -440,6 +440,11 @@ onBeforeUnmount(stopPolling)
 :global(html.dark .pelican-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
 .pelican-preview { position: relative; display: block; width: 100%; height: clamp(300px, 32vw, 380px); cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
 .pelican-test-label { position: absolute; left: 12px; top: 12px; z-index: 2; border-radius: 999px; background: rgba(15,23,42,.72); padding: 4px 9px; color: #fff; font-size: 10px; font-weight: 700; backdrop-filter: blur(6px); }
+.pelican-score-corner { position: absolute; right: 12px; top: 12px; z-index: 2; border-radius: 999px; padding: 4px 9px; font-size: 10px; font-weight: 800; backdrop-filter: blur(6px); }
+.pelican-score-corner.high { background: rgba(21,133,87,.92); color: #fff; }
+.pelican-score-corner.mid { background: rgba(217,119,6,.92); color: #fff; }
+.pelican-score-corner.low { background: rgba(220,38,38,.92); color: #fff; }
+.pelican-score-corner.unknown { background: rgba(100,116,139,.85); color: #fff; }
 .pelican-preview-hint { position: absolute; right: 12px; bottom: 12px; z-index: 2; border-radius: 999px; background: rgba(15,23,42,.62); padding: 3px 8px; color: #fff; font-size: 9px; opacity: 0; transition: opacity .2s; }
 .pelican-preview:hover .pelican-preview-hint { opacity: 1; }
 :global(html.dark .pelican-preview) { border-color: rgba(148,163,184,.12); background: #fff; }
