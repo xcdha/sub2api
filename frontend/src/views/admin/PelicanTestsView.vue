@@ -7,12 +7,18 @@
           <h1>鹈鹕测智配置</h1>
           <p>按分组定时出题，由账号池生成鹈鹕骑行作品，并在用户端「鹈鹕测智」展示。</p>
         </div>
-        <button type="button" class="btn btn-primary" @click="openCreate">
+        <button v-if="adminTab === 'config'" type="button" class="btn btn-primary" @click="openCreate">
           <Icon name="plus" size="sm" />
           新建分组测试
         </button>
       </header>
 
+      <div class="tabs inline-flex w-full max-w-md" role="tablist">
+        <button type="button" role="tab" class="tab flex-1" :class="adminTab === 'config' ? 'tab-active' : ''" :aria-selected="adminTab === 'config'" @click="adminTab = 'config'">配置与题库</button>
+        <button type="button" role="tab" class="tab flex-1" :class="adminTab === 'records' ? 'tab-active' : ''" :aria-selected="adminTab === 'records'" @click="adminTab = 'records'">测试记录</button>
+      </div>
+
+      <template v-if="adminTab === 'config'">
       <section class="pelican-panel">
         <div class="pelican-panel-head">
           <div>
@@ -226,11 +232,13 @@
         </div>
       </section>
 
-      <section class="pelican-panel">
+      </template>
+
+      <section v-if="adminTab === 'records'" class="pelican-panel">
         <div class="pelican-panel-head">
           <div>
-            <h2>最近作品</h2>
-            <p>成功生成的 HTML / SVG 作品，用户端会同步展示。</p>
+            <h2>测试记录</h2>
+            <p>站方测试与用户自测作品分页展示，共 {{ works.length }} 件。</p>
           </div>
           <div class="flex items-center gap-2">
             <button type="button" class="btn btn-secondary btn-sm" :disabled="clearingSelfTests" @click="clearSelfTests">
@@ -240,21 +248,33 @@
           </div>
         </div>
         <div v-if="!works.length" class="p-8 text-center text-sm text-gray-500">还没有成功生成的作品。</div>
-        <div v-else class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          <article v-for="work in works" :key="work.id" class="works-card">
-            <div class="works-preview">
-              <iframe :srcdoc="work.content" sandbox="allow-scripts" loading="lazy" title="作品预览"></iframe>
-            </div>
-            <div class="p-3">
-              <div class="flex items-center justify-between gap-2">
-                <strong class="truncate text-xs">{{ work.model }}</strong>
-                <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeWork(work)">删除</button>
+        <template v-else>
+          <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <article v-for="work in pagedWorks" :key="work.id" class="works-card">
+              <div class="works-preview">
+                <iframe :srcdoc="work.content" sandbox="allow-scripts" loading="lazy" title="作品预览"></iframe>
               </div>
-              <p class="mt-1 truncate text-[11px] text-gray-500">{{ work.source === 'self' ? '用户自测' : '站方测试' }} · {{ work.group_name }} · {{ work.reasoning_effort || 'default' }} · {{ formatDuration(work.duration_ms) }}</p>
-              <p class="text-[10px] text-gray-400">{{ formatTime(work.created_at) }}</p>
+              <div class="p-3">
+                <div class="flex items-center justify-between gap-2">
+                  <strong class="truncate text-xs">{{ work.model }}</strong>
+                  <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeWork(work)">删除</button>
+                </div>
+                <p class="mt-1 truncate text-[11px] text-gray-500">{{ work.source === 'self' ? '用户自测' : '站方测试' }} · {{ work.group_name }} · {{ work.reasoning_effort || 'default' }} · {{ formatDuration(work.duration_ms) }}</p>
+                <div class="mt-1 flex items-center gap-2 text-[10px] text-gray-400">
+                  <span>{{ formatTime(work.created_at) }}</span>
+                  <span class="pelican-badge" :class="work.candy_enabled ? (work.candy_verdict === 'correct' ? 'ok' : work.candy_verdict === 'incorrect' ? 'off' : '') : ''">{{ work.candy_enabled ? (work.candy_verdict === 'correct' ? '糖果正常' : work.candy_verdict === 'incorrect' ? '糖果异常' : '糖果失败') : '糖果未开启' }}</span>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 px-5 py-4 text-xs text-gray-500 dark:border-dark-700">
+            <span>第 {{ worksPage }} / {{ totalWorksPages }} 页 · 每页 {{ worksPageSize }} 条</span>
+            <div class="flex items-center gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" :disabled="worksPage <= 1" @click="worksPage--">上一页</button>
+              <button type="button" class="btn btn-secondary btn-sm" :disabled="worksPage >= totalWorksPages" @click="worksPage++">下一页</button>
             </div>
-          </article>
-        </div>
+          </div>
+        </template>
       </section>
 
       <Teleport to="body">
@@ -338,7 +358,7 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
@@ -359,6 +379,9 @@ const newCandyQuestion = reactive({ question: '', expected_answer: '21' })
 const addingCandy = ref(false)
 const addingCandyQuestion = ref(false)
 const clearingSelfTests = ref(false)
+const adminTab = ref<'config' | 'records'>('config')
+const worksPage = ref(1)
+const worksPageSize = 12
 const runningCandyId = ref<number | null>(null)
 const candyForm = reactive({
   group_id: 0,
@@ -371,6 +394,11 @@ const candyForm = reactive({
   interval_minutes: 60,
 })
 const plans = ref<PelicanPlan[]>([])
+const pagedWorks = computed(() => {
+  const start = (worksPage.value - 1) * worksPageSize
+  return works.value.slice(start, start + worksPageSize)
+})
+const totalWorksPages = computed(() => Math.max(1, Math.ceil(works.value.length / worksPageSize)))
 const works = ref<PelicanWork[]>([])
 const groups = ref<Array<{ id: number; name: string; platform: string }>>([])
 const savingSettings = ref(false)
@@ -397,7 +425,7 @@ async function loadAll() {
     const [cfg, planList, workList, groupList, questionList, candyList, candyResultList, candyQuestionsList] = await Promise.all([
       pelicanAdminAPI.getSettings(),
       pelicanAdminAPI.listPlans(),
-      pelicanAdminAPI.listWorks(100),
+      pelicanAdminAPI.listWorks(500),
       adminAPI.groups.getAll().catch(() => []),
       pelicanAdminAPI.listQuestions().catch(() => []),
       pelicanAdminAPI.listCandyConfigs().catch(() => []),
@@ -418,7 +446,8 @@ async function loadAll() {
 }
 async function loadWorks() {
   try {
-    works.value = await pelicanAdminAPI.listWorks(100)
+    works.value = await pelicanAdminAPI.listWorks(500)
+    worksPage.value = 1
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '加载作品失败'))
   }
@@ -513,7 +542,8 @@ async function clearSelfTests() {
   try {
     const res = await pelicanAdminAPI.clearSelfTests()
     appStore.showSuccess(`已清空 ${res.deleted_self_tests} 条记录、${res.deleted_works} 件自测作品`)
-    works.value = await pelicanAdminAPI.listWorks(100)
+    works.value = await pelicanAdminAPI.listWorks(500)
+    worksPage.value = 1
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '清空失败'))
   } finally {
@@ -525,6 +555,7 @@ async function removeWork(work: PelicanWork) {
   try {
     await pelicanAdminAPI.deleteWork(work.id)
     works.value = works.value.filter((w) => w.id !== work.id)
+    if (worksPage.value > totalWorksPages.value) worksPage.value = totalWorksPages.value
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '删除失败'))
   }
