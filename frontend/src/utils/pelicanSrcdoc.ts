@@ -11,7 +11,8 @@ function currentCspNonce(): string {
  * so inline scripts need the current page nonce or the browser blocks them
  * (for example pelican legs are drawn by JS and disappear without this).
  */
-export function pelicanSrcdoc(key: string | number, content: string): string {
+export function pelicanSrcdoc(key: string | number, content?: string): string {
+  content = content || ''
   const cacheKey = `${key}:${content.length}`
   const cached = srcdocCache.get(cacheKey)
   if (cached !== undefined) return cached
