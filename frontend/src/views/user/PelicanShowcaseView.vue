@@ -185,7 +185,7 @@
               <button type="button" class="pelican-btn" @click="previewWork = null">关闭</button>
             </header>
             <div class="pelican-detail-body">
-              <div class="pelican-detail-preview">
+              <div class="pelican-detail-preview" :class="{ 'is-raw-svg': isRawSvg(previewWork) }">
                 <iframe :srcdoc="pelicanSrcdoc(previewWork.id, previewWork.content)" sandbox="allow-scripts" loading="lazy" title="鹈鹕骑行作品大图"></iframe>
               </div>
               <aside class="pelican-detail-info">
@@ -446,6 +446,10 @@ async function deleteSelfTest(item: PelicanSelfTest) {
 function selfStatusText(status: string) {
   return { pending: '排队中', running: '生成中', success: '已完成', failed: '失败' }[status] || status
 }
+function isRawSvg(work: PelicanWork) {
+  const c = (work.content || '').trim().toLowerCase()
+  return c.startsWith('<svg') || (c.startsWith('<?xml') && c.includes('<svg'))
+}
 function openPreview(work: PelicanWork) {
   promptCopied.value = false
   previewWork.value = work
@@ -550,6 +554,7 @@ onBeforeUnmount(() => {
 .pelican-detail-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); min-height: 0; overflow: hidden; }
 .pelican-detail-preview { min-height: 0; background: #fff; padding: 12px; }
 .pelican-detail-preview iframe { display: block; width: 100%; height: min(76vh, 780px); border: 0; border-radius: 12px; }
+.pelican-detail-preview.is-raw-svg iframe { height: auto; aspect-ratio: 16 / 9; }
 .pelican-detail-info { min-height: 0; overflow-y: auto; border-left: 1px solid #eef2f4; padding: 18px; }
 :global(html.dark .pelican-detail-info) { border-color: rgba(148,163,184,.15); }
 .pelican-detail-info h4 { margin: 0 0 8px; color: #0f172a; font-size: 12px; font-weight: 700; }
@@ -572,6 +577,7 @@ onBeforeUnmount(() => {
   .pelican-detail-card { max-height: 94vh; overflow-y: auto; }
   .pelican-detail-body { display: block; overflow: visible; }
   .pelican-detail-preview iframe { height: min(58vh, 520px); }
+  .pelican-detail-preview.is-raw-svg iframe { height: auto; aspect-ratio: 16 / 9; }
   .pelican-detail-info { border-left: 0; border-top: 1px solid #eef2f4; overflow: visible; }
 }
 :global(html.dark .pelican-modal-card) { background: #0b1220; color: #e2e8f0; }
