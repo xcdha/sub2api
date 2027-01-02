@@ -106,6 +106,7 @@
                 <span class="pelican-badge">每次 {{ plan.samples }} 份</span>
                 <span class="pelican-badge">{{ plan.max_tokens || 8192 }} tokens</span>
                 <span class="pelican-badge">{{ plan.use_random_question ? '随机题库' : '固定提示词' }}</span>
+                <span class="pelican-badge" :class="plan.candy_enabled ? 'ok' : ''">{{ plan.candy_enabled ? '糖果测试开' : '糖果测试关' }}</span>
               </div>
               <p class="mt-1.5 line-clamp-2 text-xs text-gray-500 dark:text-gray-400">{{ plan.prompt }}</p>
               <p class="mt-1 text-[11px] text-gray-400">最近运行：{{ formatTime(plan.last_run_at) }} · 下次：{{ formatTime(plan.next_run_at) }}</p>
@@ -313,6 +314,10 @@
                 <span>每轮从随机题库抽题<span class="block text-[10px] font-normal text-gray-400">关闭时使用下方固定提示词</span></span>
                 <Toggle v-model="form.use_random_question" />
               </div>
+              <div class="pelican-switch-row">
+                <span>开启糖果测试<span class="block text-[10px] font-normal text-gray-400">每个作品生成后，用同一账号模型做一次糖果测试并绑定到该作品</span></span>
+                <Toggle v-model="form.candy_enabled" />
+              </div>
               <label class="pelican-field">
                 <span>提示词</span>
                 <textarea v-model="form.prompt" rows="5" class="input font-mono text-xs" placeholder="留空使用默认鹈鹕骑行提示词"></textarea>
@@ -384,6 +389,7 @@ const form = reactive({
   samples: 1,
   max_tokens: 8192,
   use_random_question: true,
+  candy_enabled: false,
 })
 
 async function loadAll() {
@@ -431,7 +437,7 @@ async function saveSettings() {
 }
 function openCreate() {
   editingId.value = null
-  Object.assign(form, { group_id: 0, group_name: '', model: '', reasoning_effort: '', prompt: '', enabled: true, interval_minutes: 360, samples: 1, max_tokens: 8192, use_random_question: true })
+  Object.assign(form, { group_id: 0, group_name: '', model: '', reasoning_effort: '', prompt: '', enabled: true, interval_minutes: 360, samples: 1, max_tokens: 8192, use_random_question: true, candy_enabled: false })
   showEditor.value = true
 }
 function openEdit(plan: PelicanPlan) {
@@ -447,6 +453,7 @@ function openEdit(plan: PelicanPlan) {
     samples: plan.samples,
     max_tokens: plan.max_tokens || 8192,
     use_random_question: plan.use_random_question ?? true,
+    candy_enabled: plan.candy_enabled ?? false,
   })
   showEditor.value = true
 }

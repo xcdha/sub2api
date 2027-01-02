@@ -22,6 +22,7 @@ export interface PelicanPlan {
   samples: number
   max_tokens: number
   use_random_question: boolean
+  candy_enabled: boolean
   next_run_at?: string
   last_run_at?: string
   created_at: string
@@ -42,6 +43,11 @@ export interface PelicanWork {
   duration_ms: number
   error_message?: string
   source?: string
+  candy_enabled?: boolean
+  candy_verdict?: string
+  candy_answer?: string
+  candy_error?: string
+  candy_checked_at?: string
   created_at: string
 }
 

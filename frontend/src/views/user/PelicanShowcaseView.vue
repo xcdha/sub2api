@@ -86,17 +86,15 @@
             <div class="pelican-candy">
               <div class="flex items-center justify-between gap-2">
                 <span class="pelican-candy-title"><Icon name="shield" size="xs" class="h-3 w-3" />糖果测试 · 降智检测</span>
-                <span class="pelican-candy-status" :class="candyLatest(work)?.verdict || 'unknown'">{{ candyLabel(work) }}</span>
+                <span class="pelican-candy-status" :class="candyStatusClass(work)">{{ candyLabel(work) }}</span>
               </div>
-              <div v-if="candyHistory(work).length" class="pelican-candy-bars">
-                <i v-for="(item, idx) in candyHistory(work)" :key="idx" :class="item.verdict" :title="candyTitle(item)"></i>
-              </div>
-              <p v-else class="mt-1.5 text-[10px] text-gray-400">该分组暂未运行糖果测试</p>
-              <div class="pelican-candy-legend">
-                <span><i class="correct"></i>正常</span>
-                <span><i class="incorrect"></i>答案异常</span>
-                <span><i class="error"></i>检测失败</span>
-              </div>
+              <template v-if="work.candy_enabled">
+                <div class="pelican-candy-bars">
+                  <i :class="work.candy_verdict || 'unknown'"></i>
+                </div>
+                <p class="mt-1.5 text-[10px] text-gray-500 dark:text-gray-400">{{ candyDetail(work) }}</p>
+              </template>
+              <p v-else class="mt-1.5 text-[10px] text-gray-400">该鹈鹕测试未开启糖果测试</p>
             </div>
           </div>
         </article>
@@ -190,7 +188,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import keysAPI from '@/api/keys'
 import userChannelsAPI from '@/api/channels'
-import { pelicanAPI, type PelicanCandyResult, type PelicanSelfTest, type PelicanSettings, type PelicanWork } from '@/api/pelican'
+import { pelicanAPI, type PelicanSelfTest, type PelicanSettings, type PelicanWork } from '@/api/pelican'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -198,7 +196,6 @@ const appStore = useAppStore()
 const loading = ref(false)
 const enabled = ref(true)
 const works = ref<PelicanWork[]>([])
-const candyResults = ref<PelicanCandyResult[]>([])
 const selectedGroup = ref('')
 const selectedModel = ref('')
 const previewWork = ref<PelicanWork | null>(null)
@@ -232,7 +229,6 @@ async function load() {
     enabled.value = res.enabled
     settings.value = res.settings || settings.value
     works.value = res.works || []
-    candyResults.value = res.candy_results || []
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '加载鹈鹕测智失败'))
   } finally {
@@ -327,26 +323,25 @@ async function submitSelfTest() {
     submittingSelf.value = false
   }
 }
-function candyHistory(work: PelicanWork): PelicanCandyResult[] {
-  return candyResults.value
-    .filter((item) => item.group_id === work.group_id && (!item.model || item.model === work.model))
-    .slice(0, 12)
-    .reverse()
-}
-function candyLatest(work: PelicanWork): PelicanCandyResult | null {
-  const list = candyHistory(work)
-  return list.length ? list[list.length - 1] : null
+function candyStatusClass(work: PelicanWork): string {
+  if (!work.candy_enabled) return 'disabled'
+  if (work.candy_verdict === 'correct') return 'correct'
+  if (work.candy_verdict === 'incorrect') return 'incorrect'
+  if (work.candy_verdict === 'error') return 'error'
+  return 'unknown'
 }
 function candyLabel(work: PelicanWork): string {
-  const latest = candyLatest(work)
-  if (!latest) return '未检测'
-  if (latest.verdict === 'correct') return '正常'
-  if (latest.verdict === 'incorrect') return '答案异常'
-  return '检测失败'
+  if (!work.candy_enabled) return '未开启'
+  if (work.candy_verdict === 'correct') return '正常'
+  if (work.candy_verdict === 'incorrect') return '答案异常'
+  if (work.candy_verdict === 'error') return '检测失败'
+  return '未检测'
 }
-function candyTitle(item: PelicanCandyResult): string {
-  const state = item.verdict === 'correct' ? '正常' : item.verdict === 'incorrect' ? '答案异常' : '检测失败'
-  return `${state} · ${formatTime(item.created_at)}`
+function candyDetail(work: PelicanWork): string {
+  if (work.candy_verdict === 'error') return work.candy_error || '糖果测试请求失败'
+  const answer = work.candy_answer ? `回答：${work.candy_answer}` : '无回答'
+  const time = work.candy_checked_at ? ` · ${formatTime(work.candy_checked_at)}` : ''
+  return `${answer}${time}`
 }
 function selfStatusText(status: string) {
   return { pending: '排队中', running: '生成中', success: '已完成', failed: '失败' }[status] || status
@@ -430,7 +425,7 @@ onBeforeUnmount(stopPolling)
 .pelican-candy-status.correct { background: #dff7ea; color: #158557; }
 .pelican-candy-status.incorrect { background: #fff0bd; color: #b35b12; }
 .pelican-candy-status.error { background: #fee2e2; color: #b91c1c; }
-.pelican-candy-status.unknown { background: #eef2f4; color: #64748b; }
+.pelican-candy-status.unknown, .pelican-candy-status.disabled { background: #eef2f4; color: #64748b; }
 .pelican-candy-bars { display: flex; gap: 2px; margin-top: 7px; height: 14px; }
 .pelican-candy-bars i { flex: 1; min-width: 3px; border-radius: 2px; background: #cbd5e1; }
 .pelican-candy-bars i.correct { background: #20bc7b; }
