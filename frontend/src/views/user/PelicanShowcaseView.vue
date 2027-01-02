@@ -71,7 +71,7 @@
             <span class="pelican-preview-hint">点击查看大图</span>
             <iframe
               v-if="!previewWork && visibleWorkIds.has(work.id)"
-              :srcdoc="work.content"
+              :srcdoc="pelicanSrcdoc(work.id, work.content)"
               sandbox="allow-scripts"
               loading="lazy"
               tabindex="-1"
@@ -186,7 +186,7 @@
             </header>
             <div class="pelican-detail-body">
               <div class="pelican-detail-preview">
-                <iframe :srcdoc="previewWork.content" sandbox="allow-scripts" loading="lazy" title="鹈鹕骑行作品大图"></iframe>
+                <iframe :srcdoc="pelicanSrcdoc(previewWork.id, previewWork.content)" sandbox="allow-scripts" loading="lazy" title="鹈鹕骑行作品大图"></iframe>
               </div>
               <aside class="pelican-detail-info">
                 <section>
@@ -239,6 +239,7 @@ import Icon from '@/components/icons/Icon.vue'
 import keysAPI from '@/api/keys'
 import userChannelsAPI from '@/api/channels'
 import { pelicanAPI, type PelicanSelfTest, type PelicanSettings, type PelicanWork } from '@/api/pelican'
+import { pelicanSrcdoc } from '@/utils/pelicanSrcdoc'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -510,7 +511,7 @@ onBeforeUnmount(() => {
 .pelican-card { content-visibility: auto; contain-intrinsic-size: 320px 380px; cursor: pointer; overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
 .pelican-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(39,76,90,.13); }
 :global(html.dark .pelican-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
-.pelican-preview { position: relative; display: block; width: 100%; height: clamp(300px, 32vw, 380px); cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
+.pelican-preview { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; overflow: hidden; cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 0; }
 .pelican-test-label { position: absolute; left: 12px; top: 12px; z-index: 2; border-radius: 999px; background: rgba(15,23,42,.72); padding: 4px 9px; color: #fff; font-size: 10px; font-weight: 700; backdrop-filter: blur(6px); }
 .pelican-score-corner { position: absolute; right: 12px; top: 12px; z-index: 2; border-radius: 999px; padding: 4px 9px; font-size: 10px; font-weight: 800; backdrop-filter: blur(6px); }
 .pelican-score-corner.high { background: rgba(21,133,87,.92); color: #fff; }

@@ -195,7 +195,7 @@
           <div class="grid grid-cols-1 gap-4 p-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             <article v-for="work in pagedWorks" :key="work.id" class="works-card">
               <div class="works-preview">
-                <iframe v-if="work.status === 'success'" :srcdoc="work.content" sandbox="allow-scripts" loading="lazy" title="作品预览"></iframe>
+                <iframe v-if="work.status === 'success'" :srcdoc="pelicanSrcdoc(work.id, work.content)" sandbox="allow-scripts" loading="lazy" title="作品预览"></iframe>
                 <div v-else class="works-failed">
                   <strong>生成失败</strong>
                   <span>{{ work.error_message || '未知错误' }}</span>
@@ -319,6 +319,7 @@ import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import adminAPI from '@/api/admin'
 import { pelicanAdminAPI, type PelicanCandyQuestion, type PelicanPlan, type PelicanQuestion, type PelicanSettings, type PelicanWork } from '@/api/pelican'
+import { pelicanSrcdoc } from '@/utils/pelicanSrcdoc'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -648,7 +649,7 @@ onMounted(loadAll)
 .pelican-badge.off { background: #fff0bd; color: #b35b12; }
 .works-card { overflow: hidden; border-radius: 14px; border: 1px solid #e3ebee; background: #fff; }
 :global(html.dark .works-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.72); }
-.works-preview { position: relative; height: 170px; overflow: hidden; border-bottom: 1px solid #eef2f4; background: #fff; padding: 0; }
+.works-preview { position: relative; width: 100%; aspect-ratio: 16 / 9; height: auto; overflow: hidden; border-bottom: 1px solid #eef2f4; background: #fff; padding: 0; }
 .works-preview iframe { position: absolute; left: 0; top: 0; width: 300%; height: 300%; border: 0; pointer-events: none; transform: scale(0.333333); transform-origin: top left; }
 .works-failed { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 100%; height: 100%; padding: 14px; text-align: center; background: #fff5f5; color: #b91c1c; font-size: 11px; line-height: 1.5; word-break: break-word; }
 .works-failed strong { font-size: 13px; }
