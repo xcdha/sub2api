@@ -125,6 +125,7 @@ func (s *PelicanService) Start() {
 		return
 	}
 	go func() {
+		s.backfillWorkScores(context.Background())
 		ticker := time.NewTicker(time.Minute)
 		defer ticker.Stop()
 		for range ticker.C {
@@ -512,6 +513,35 @@ func (s *PelicanService) insertWork(ctx context.Context, planID *int64, groupID 
 		logger.LegacyPrintf("service.pelican", "save work failed: %v", err)
 	}
 	return w
+}
+
+func (s *PelicanService) backfillWorkScores(ctx context.Context) {
+	rows, err := s.db.QueryContext(ctx, `SELECT id, content FROM pelican_works WHERE status='success' AND score=0 AND content <> ''`)
+	if err != nil {
+		return
+	}
+	type item struct {
+		id      int64
+		content string
+	}
+	var items []item
+	for rows.Next() {
+		var it item
+		if rows.Scan(&it.id, &it.content) == nil {
+			items = append(items, it)
+		}
+	}
+	rows.Close()
+	for _, it := range items {
+		score := scorePelicanArtwork(it.content)
+		if score <= 0 {
+			continue
+		}
+		_, _ = s.db.ExecContext(ctx, `UPDATE pelican_works SET score=$2 WHERE id=$1 AND score=0`, it.id, score)
+	}
+	if len(items) > 0 {
+		logger.LegacyPrintf("service.pelican", "backfilled scores for %d works", len(items))
+	}
 }
 
 func scorePelicanArtwork(content string) int {
