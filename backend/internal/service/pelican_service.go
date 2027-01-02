@@ -312,6 +312,9 @@ func (s *PelicanService) ListWorks(ctx context.Context, limit int, groupID int64
 			t := candyAt.Time
 			w.CandyCheckedAt = &t
 		}
+		w.AccountID = 0
+		w.AccountName = ""
+		w.UpstreamURL = ""
 		out = append(out, w)
 	}
 	return out, rows.Err()
@@ -424,6 +427,9 @@ func (s *PelicanService) GetWork(ctx context.Context, id int64) (*PelicanWork, e
 		t := candyAt.Time
 		w.CandyCheckedAt = &t
 	}
+	w.AccountID = 0
+	w.AccountName = ""
+	w.UpstreamURL = ""
 	return &w, nil
 }
 
