@@ -131,104 +131,28 @@
       <section class="pelican-panel">
         <div class="pelican-panel-head">
           <div>
-            <h2>糖果测试（降智检测）</h2>
-            <p>定时向分组提问简单糖果题，模型答对为正常、答错为答案异常、请求失败为检测失败；结果显示在用户端作品卡片上。</p>
+            <h2>糖果题库（降智检测）</h2>
+            <p>糖果测试不再单独配置分组：在「分组测试」里开启「开启糖果测试」后，每个作品生成后会使用该测试的分组和模型执行糖果测试；未开启则卡片显示「未开启」。</p>
           </div>
-          <span class="pelican-badge">{{ candyConfigs.length }} 个配置</span>
+          <span class="pelican-badge">{{ candyQuestions.length }} 道题</span>
         </div>
         <div class="space-y-4 p-5">
-          <div class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <label class="pelican-field">
-              <span>分组</span>
-              <select v-model="candyForm.group_id" class="input" @change="syncCandyGroupName">
-                <option :value="0">选择分组</option>
-                <option v-for="g in groups" :key="g.id" :value="g.id">{{ g.name }}</option>
-              </select>
-            </label>
-            <label class="pelican-field">
-              <span>模型 ID</span>
-              <input v-model="candyForm.model" class="input" placeholder="例如 gpt-6-astra" />
-            </label>
-            <label class="pelican-field">
-              <span>推理强度</span>
-              <select v-model="candyForm.reasoning_effort" class="input">
-                <option value="">默认</option>
-                <option value="minimal">minimal</option>
-                <option value="low">low</option>
-                <option value="medium">medium</option>
-                <option value="high">high</option>
-                <option value="xhigh">xhigh</option>
-              </select>
-            </label>
-            <label class="pelican-field">
-              <span>间隔（分钟）</span>
-              <input v-model.number="candyForm.interval_minutes" type="number" min="1" max="10080" class="input" />
-            </label>
-            <label class="pelican-field md:col-span-2">
-              <span>糖果题</span>
-              <input v-model="candyForm.question" class="input" placeholder="留空 = 从糖果题库随机抽取" />
-            </label>
-            <label class="pelican-field">
-              <span>期望答案</span>
-              <input v-model="candyForm.expected_answer" class="input" placeholder="21" />
-            </label>
-            <div class="pelican-switch-row self-end">
-              <span>启用</span>
-              <Toggle v-model="candyForm.enabled" />
+          <div class="grid gap-3 lg:grid-cols-[1fr_160px_auto]">
+            <input v-model="newCandyQuestion.question" class="input text-xs" placeholder="例如：只回答数字：21 加 0 等于多少？" />
+            <input v-model="newCandyQuestion.expected_answer" class="input text-xs" placeholder="期望答案，如 21" />
+            <button type="button" class="btn btn-primary btn-sm" :disabled="addingCandyQuestion" @click="addCandyQuestion">
+              {{ addingCandyQuestion ? '添加中…' : '添加糖果题' }}
+            </button>
+          </div>
+          <div v-if="candyQuestions.length" class="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
+            <div v-for="q in candyQuestions" :key="q.id" class="flex items-center justify-between gap-3 px-3 py-2">
+              <span class="min-w-0 flex-1 text-xs text-gray-700 dark:text-gray-200">{{ q.question }}</span>
+              <span class="pelican-badge">答案 {{ q.expected_answer }}</span>
+              <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeCandyQuestion(q)">删除</button>
             </div>
           </div>
-          <button type="button" class="btn btn-primary btn-sm" :disabled="addingCandy" @click="addCandyConfig">
-            {{ addingCandy ? '添加中…' : '添加糖果测试' }}
-          </button>
-
-          <div v-if="candyConfigs.length" class="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
-            <div v-for="cfg in candyConfigs" :key="cfg.id" class="flex flex-wrap items-center justify-between gap-3 px-3 py-3">
-              <div class="min-w-0 flex-1">
-                <div class="flex flex-wrap items-center gap-2">
-                  <strong class="text-xs text-gray-900 dark:text-white">{{ cfg.group_name || `分组 #${cfg.group_id}` }}</strong>
-                  <span class="pelican-badge">{{ cfg.model || '默认模型' }}</span>
-                  <span class="pelican-badge">{{ cfg.interval_minutes }} 分钟</span>
-                  <span class="pelican-badge" :class="cfg.enabled ? 'ok' : 'off'">{{ cfg.enabled ? '启用中' : '已暂停' }}</span>
-                  <span v-if="latestCandyFor(cfg)" class="pelican-badge" :class="latestCandyFor(cfg)?.verdict === 'correct' ? 'ok' : latestCandyFor(cfg)?.verdict === 'incorrect' ? 'off' : ''">
-                    {{ candyVerdictLabel(latestCandyFor(cfg)?.verdict) }}
-                  </span>
-                </div>
-                <p class="mt-1 text-[11px] text-gray-500">{{ cfg.question }} · 期望答案 {{ cfg.expected_answer }}</p>
-              </div>
-              <div class="flex shrink-0 items-center gap-2">
-                <button type="button" class="btn btn-primary btn-sm" :disabled="runningCandyId === cfg.id" @click="runCandy(cfg)">
-                  {{ runningCandyId === cfg.id ? '检测中…' : '立即检测' }}
-                </button>
-                <button type="button" class="btn btn-ghost btn-sm !text-red-600" @click="removeCandy(cfg)">删除</button>
-              </div>
-            </div>
-          </div>
-          <p v-else class="text-center text-xs text-gray-500">还没有糖果测试配置。</p>
-
-          <div class="border-t border-gray-100 pt-4 dark:border-dark-700">
-            <div class="mb-3 flex items-center justify-between gap-2">
-              <div>
-                <h3 class="text-sm font-semibold text-gray-900 dark:text-white">糖果题库</h3>
-                <p class="text-xs text-gray-500">配置的糖果题留空时，每轮会从这里随机抽一题，所有种子测试共用同一题库。</p>
-              </div>
-              <span class="pelican-badge">{{ candyQuestions.length }} 道题</span>
-            </div>
-            <div class="grid gap-3 lg:grid-cols-[1fr_160px_auto]">
-              <input v-model="newCandyQuestion.question" class="input text-xs" placeholder="例如：只回答数字：21 加 0 等于多少？" />
-              <input v-model="newCandyQuestion.expected_answer" class="input text-xs" placeholder="期望答案，如 21" />
-              <button type="button" class="btn btn-primary btn-sm" :disabled="addingCandyQuestion" @click="addCandyQuestion">
-                {{ addingCandyQuestion ? '添加中…' : '添加糖果题' }}
-              </button>
-            </div>
-            <div v-if="candyQuestions.length" class="mt-3 divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
-              <div v-for="q in candyQuestions" :key="q.id" class="flex items-center justify-between gap-3 px-3 py-2">
-                <span class="min-w-0 flex-1 text-xs text-gray-700 dark:text-gray-200">{{ q.question }}</span>
-                <span class="pelican-badge">答案 {{ q.expected_answer }}</span>
-                <button type="button" class="text-[11px] text-red-500 hover:underline" @click="removeCandyQuestion(q)">删除</button>
-              </div>
-            </div>
-            <p v-else class="mt-2 text-xs text-gray-500">题库为空时使用默认糖果题。</p>
-          </div>
+          <p v-else class="text-xs text-gray-500">题库为空时使用默认糖果题：只回答数字：21 加 0 等于多少？</p>
+          <p class="rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-dark-800 dark:text-gray-400">糖果测试的分组、模型、推理强度和运行时间完全跟随鹈鹕分组测试，无需单独添加分组配置。</p>
         </div>
       </section>
 
@@ -363,7 +287,7 @@ import AppLayout from '@/components/layout/AppLayout.vue'
 import Icon from '@/components/icons/Icon.vue'
 import Toggle from '@/components/common/Toggle.vue'
 import adminAPI from '@/api/admin'
-import { pelicanAdminAPI, type PelicanCandyConfig, type PelicanCandyQuestion, type PelicanCandyResult, type PelicanPlan, type PelicanQuestion, type PelicanSettings, type PelicanWork } from '@/api/pelican'
+import { pelicanAdminAPI, type PelicanCandyQuestion, type PelicanPlan, type PelicanQuestion, type PelicanSettings, type PelicanWork } from '@/api/pelican'
 import { useAppStore } from '@/stores/app'
 import { extractApiErrorMessage } from '@/utils/apiError'
 
@@ -372,27 +296,13 @@ const settings = reactive<PelicanSettings>({ enabled: true, showcase_enabled: tr
 const questions = ref<PelicanQuestion[]>([])
 const newQuestion = reactive({ prompt: '', criteria: '' })
 const addingQuestion = ref(false)
-const candyConfigs = ref<PelicanCandyConfig[]>([])
-const candyResults = ref<PelicanCandyResult[]>([])
 const candyQuestions = ref<PelicanCandyQuestion[]>([])
 const newCandyQuestion = reactive({ question: '', expected_answer: '21' })
-const addingCandy = ref(false)
 const addingCandyQuestion = ref(false)
 const clearingSelfTests = ref(false)
 const adminTab = ref<'config' | 'records'>('config')
 const worksPage = ref(1)
 const worksPageSize = 12
-const runningCandyId = ref<number | null>(null)
-const candyForm = reactive({
-  group_id: 0,
-  group_name: '',
-  model: '',
-  reasoning_effort: '',
-  question: '',
-  expected_answer: '21',
-  enabled: true,
-  interval_minutes: 60,
-})
 const plans = ref<PelicanPlan[]>([])
 const pagedWorks = computed(() => {
   const start = (worksPage.value - 1) * worksPageSize
@@ -422,22 +332,18 @@ const form = reactive({
 
 async function loadAll() {
   try {
-    const [cfg, planList, workList, groupList, questionList, candyList, candyResultList, candyQuestionsList] = await Promise.all([
+    const [cfg, planList, workList, groupList, questionList, candyQuestionsList] = await Promise.all([
       pelicanAdminAPI.getSettings(),
       pelicanAdminAPI.listPlans(),
       pelicanAdminAPI.listWorks(500),
       adminAPI.groups.getAll().catch(() => []),
       pelicanAdminAPI.listQuestions().catch(() => []),
-      pelicanAdminAPI.listCandyConfigs().catch(() => []),
-      pelicanAdminAPI.listCandyResults(200).catch(() => []),
       pelicanAdminAPI.listCandyQuestions().catch(() => []),
     ])
     Object.assign(settings, cfg)
     plans.value = planList
     works.value = workList
     questions.value = questionList
-    candyConfigs.value = candyList
-    candyResults.value = candyResultList
     candyQuestions.value = candyQuestionsList
     groups.value = (groupList || []).map((g: any) => ({ id: g.id, name: g.name, platform: g.platform }))
   } catch (err) {
@@ -560,10 +466,6 @@ async function removeWork(work: PelicanWork) {
     appStore.showError(extractApiErrorMessage(err, '删除失败'))
   }
 }
-function syncCandyGroupName() {
-  const g = groups.value.find((item) => item.id === Number(candyForm.group_id))
-  candyForm.group_name = g?.name || ''
-}
 async function addCandyQuestion() {
   if (!newCandyQuestion.question.trim()) {
     appStore.showError('请填写糖果题')
@@ -589,54 +491,6 @@ async function removeCandyQuestion(q: PelicanCandyQuestion) {
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '删除失败'))
   }
-}
-async function addCandyConfig() {
-  if (!candyForm.group_id) {
-    appStore.showError('请选择糖果测试分组')
-    return
-  }
-  addingCandy.value = true
-  try {
-    syncCandyGroupName()
-    const created = await pelicanAdminAPI.createCandyConfig({ ...candyForm })
-    candyConfigs.value.unshift(created)
-    appStore.showSuccess('糖果测试已添加')
-  } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, '添加糖果测试失败'))
-  } finally {
-    addingCandy.value = false
-  }
-}
-async function runCandy(cfg: PelicanCandyConfig) {
-  if (runningCandyId.value != null) return
-  runningCandyId.value = cfg.id
-  try {
-    const res = await pelicanAdminAPI.runCandyConfig(cfg.id)
-    candyResults.value.unshift(res)
-    if (res.verdict === 'correct') appStore.showSuccess('糖果测试正常')
-    else if (res.verdict === 'incorrect') appStore.showError(`答案异常：${res.answer || '无回答'}`)
-    else appStore.showError(res.error_message || '糖果测试失败')
-    candyConfigs.value = await pelicanAdminAPI.listCandyConfigs()
-  } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, '糖果测试失败'))
-  } finally {
-    runningCandyId.value = null
-  }
-}
-async function removeCandy(cfg: PelicanCandyConfig) {
-  if (!window.confirm('删除这个糖果测试配置？')) return
-  try {
-    await pelicanAdminAPI.deleteCandyConfig(cfg.id)
-    candyConfigs.value = candyConfigs.value.filter((item) => item.id !== cfg.id)
-  } catch (err) {
-    appStore.showError(extractApiErrorMessage(err, '删除失败'))
-  }
-}
-function latestCandyFor(cfg: PelicanCandyConfig): PelicanCandyResult | null {
-  return candyResults.value.find((r) => r.config_id === cfg.id) || null
-}
-function candyVerdictLabel(verdict?: string) {
-  return verdict === 'correct' ? '正常' : verdict === 'incorrect' ? '答案异常' : verdict === 'error' ? '检测失败' : '未检测'
 }
 async function addQuestion() {
   if (!newQuestion.prompt.trim()) {
