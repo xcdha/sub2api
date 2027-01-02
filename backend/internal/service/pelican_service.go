@@ -641,6 +641,90 @@ func scorePelicanArtwork(content, prompt string) int {
 		}
 	}
 
+	// 提示词主题匹配 + 主体部件完整性检查（基于 SVG/HTML 源码，不等同于视觉评测）
+	partDeduction := 0
+	hasLabels := strings.Contains(lower, "class=") || strings.Contains(lower, "id=")
+	containsAnyIn := func(text string, tokens ...string) bool {
+		for _, token := range tokens {
+			if strings.Contains(text, token) {
+				return true
+			}
+		}
+		return false
+	}
+	motifs := [][]string{
+		{"鹈鹕", "pelican"}, {"自行车", "bicycle", "bike"}, {"鲸鱼", "whale"}, {"彩虹", "rainbow"},
+		{"云", "cloud"}, {"猫", "cat"}, {"狗", "dog"}, {"龙", "dragon"}, {"火箭", "rocket"},
+		{"汽车", "car"}, {"星星", "star"}, {"月亮", "moon"}, {"太阳", "sun"}, {"树", "tree"},
+		{"花", "flower"}, {"鱼", "fish"}, {"鸟", "bird"}, {"山", "mountain"}, {"海洋", "ocean", "sea"},
+		{"城市", "city"}, {"机器人", "robot"}, {"城堡", "castle"}, {"雪", "snow"}, {"雨", "rain"},
+		{"火", "fire"}, {"船", "boat", "ship"}, {"熊猫", "panda"}, {"兔子", "rabbit"}, {"狐狸", "fox"},
+		{"蝴蝶", "butterfly"}, {"星空", "galaxy", "space"}, {"森林", "forest"}, {"沙漠", "desert"},
+	}
+	missingMotifs := 0
+	for _, keys := range motifs {
+		if !containsAnyIn(promptLower, keys...) {
+			continue
+		}
+		if !containsAnyIn(lower, keys...) {
+			missingMotifs++
+		}
+	}
+	if missingMotifs > 0 {
+		partDeduction += missingMotifs * 5
+		if partDeduction > 12 {
+			partDeduction = 12
+		}
+	}
+	wantPelican := containsAnyIn(promptLower, "鹈鹕", "pelican")
+	wantBike := containsAnyIn(promptLower, "自行车", "bicycle", "bike")
+	if hasLabels && (wantPelican || wantBike) {
+		missing := 0
+		if wantBike && !containsAnyIn(lower, "wheel", "轮") {
+			missing++
+		}
+		if wantBike && !containsAnyIn(lower, "frame", "crank", "pedal", "handlebar", "车架", "踏板", "车把") {
+			missing++
+		}
+		if wantPelican && !containsAnyIn(lower, "beak", "bill", "pouch", "喙", "嘴") {
+			missing++
+		}
+		if wantPelican && !containsAnyIn(lower, "wing", "翅") {
+			missing++
+		}
+		if wantPelican && !containsAnyIn(lower, "leg", "foot", "feet", "腿", "脚") {
+			missing++
+		}
+		if wantPelican && !containsAnyIn(lower, "eye", "眼") {
+			missing++
+		}
+		if missing > 0 {
+			partDeduction += missing * 3
+			if partDeduction > 15 {
+				partDeduction = 15
+			}
+		}
+	}
+	if hasLabels && containsAnyIn(promptLower, "鲸鱼", "whale") {
+		missing := 0
+		if !containsAnyIn(lower, "喷", "spout", "water", "水柱") {
+			missing++
+		}
+		if containsAnyIn(promptLower, "彩虹", "rainbow") && !containsAnyIn(lower, "彩虹", "rainbow") {
+			missing++
+		}
+		if containsAnyIn(promptLower, "云", "cloud") && !containsAnyIn(lower, "云", "cloud") {
+			missing++
+		}
+		if missing > 0 {
+			partDeduction += missing * 3
+			if partDeduction > 15 {
+				partDeduction = 15
+			}
+		}
+	}
+	score -= partDeduction
+
 	if score < 0 {
 		score = 0
 	}
