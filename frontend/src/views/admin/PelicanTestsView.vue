@@ -13,8 +13,10 @@
         </button>
       </header>
 
-      <div class="tabs inline-flex w-full max-w-md" role="tablist">
-        <button type="button" role="tab" class="tab flex-1" :class="adminTab === 'config' ? 'tab-active' : ''" :aria-selected="adminTab === 'config'" @click="adminTab = 'config'">配置与题库</button>
+      <div class="tabs inline-flex w-full max-w-2xl" role="tablist">
+        <button type="button" role="tab" class="tab flex-1" :class="adminTab === 'config' ? 'tab-active' : ''" :aria-selected="adminTab === 'config'" @click="adminTab = 'config'">分组配置</button>
+        <button type="button" role="tab" class="tab flex-1" :class="adminTab === 'pelican' ? 'tab-active' : ''" :aria-selected="adminTab === 'pelican'" @click="adminTab = 'pelican'">鹈鹕题库 {{ questions.length }}</button>
+        <button type="button" role="tab" class="tab flex-1" :class="adminTab === 'candy' ? 'tab-active' : ''" :aria-selected="adminTab === 'candy'" @click="adminTab = 'candy'">糖果题库 {{ candyQuestions.length }}</button>
         <button type="button" role="tab" class="tab flex-1" :class="adminTab === 'records' ? 'tab-active' : ''" :aria-selected="adminTab === 'records'" @click="adminTab = 'records'">测试记录</button>
       </div>
 
@@ -100,11 +102,12 @@
           </div>
         </div>
       </section>
+      </template>
 
-      <section class="pelican-panel">
+      <section v-if="adminTab === 'pelican'" class="pelican-panel">
         <div class="pelican-panel-head">
           <div>
-            <h2>随机题库</h2>
+            <h2>鹈鹕题库</h2>
             <p>分组测试启用「随机题库」时，每轮随机抽取一题；作品会保存当时题面快照。留空题库时使用默认鹈鹕骑行题。</p>
           </div>
           <span class="pelican-badge">{{ questions.length }} 道题</span>
@@ -118,7 +121,7 @@
             </button>
           </div>
           <div v-if="questions.length" class="divide-y divide-gray-100 rounded-xl border border-gray-100 dark:divide-dark-700 dark:border-dark-700">
-            <div v-for="q in questions" :key="q.id" class="flex items-start justify-between gap-3 px-3 py-2.5">
+            <div v-for="q in pagedQuestions" :key="q.id" class="flex items-start justify-between gap-3 px-3 py-2.5">
               <div class="min-w-0 flex-1">
                 <p class="text-xs text-gray-800 dark:text-gray-100">{{ q.prompt }}</p>
                 <p v-if="q.criteria" class="mt-1 whitespace-pre-wrap text-[11px] text-gray-400">{{ q.criteria }}</p>
@@ -126,11 +129,18 @@
               <button type="button" class="shrink-0 text-[11px] text-red-500 hover:underline" @click="removeQuestion(q)">删除</button>
             </div>
           </div>
+          <div v-if="questions.length" class="flex items-center justify-between gap-3 pt-2 text-xs text-gray-500">
+            <span>第 {{ questionPage }} / {{ totalQuestionPages }} 页 · 每页 {{ questionPageSize }} 题</span>
+            <div class="flex items-center gap-2">
+              <button type="button" class="btn btn-secondary btn-sm" :disabled="questionPage <= 1" @click="questionPage--">上一页</button>
+              <button type="button" class="btn btn-secondary btn-sm" :disabled="questionPage >= totalQuestionPages" @click="questionPage++">下一页</button>
+            </div>
+          </div>
           <p v-else class="text-center text-xs text-gray-500">题库为空，当前使用默认鹈鹕骑行题。</p>
         </div>
       </section>
 
-      <section class="pelican-panel">
+      <section v-if="adminTab === 'candy'" class="pelican-panel">
         <div class="pelican-panel-head">
           <div>
             <h2>糖果题库（降智检测）</h2>
@@ -157,8 +167,6 @@
           <p class="rounded-xl bg-gray-50 px-3 py-2 text-xs text-gray-500 dark:bg-dark-800 dark:text-gray-400">糖果测试的分组、模型、推理强度和运行时间完全跟随鹈鹕分组测试，无需单独添加分组配置。</p>
         </div>
       </section>
-
-      </template>
 
       <section v-if="adminTab === 'records'" class="pelican-panel">
         <div class="pelican-panel-head">
@@ -305,7 +313,14 @@ const candyQuestions = ref<PelicanCandyQuestion[]>([])
 const newCandyQuestion = reactive({ question: '', expected_answer: '21' })
 const addingCandyQuestion = ref(false)
 const clearingSelfTests = ref(false)
-const adminTab = ref<'config' | 'records'>('config')
+const adminTab = ref<'config' | 'pelican' | 'candy' | 'records'>('config')
+const questionPage = ref(1)
+const questionPageSize = 10
+const pagedQuestions = computed(() => {
+  const start = (questionPage.value - 1) * questionPageSize
+  return questions.value.slice(start, start + questionPageSize)
+})
+const totalQuestionPages = computed(() => Math.max(1, Math.ceil(questions.value.length / questionPageSize)))
 const worksPage = ref(1)
 const worksPageSize = 12
 const plans = ref<PelicanPlan[]>([])
@@ -506,6 +521,7 @@ async function addQuestion() {
   try {
     const q = await pelicanAdminAPI.createQuestion(newQuestion.prompt.trim(), newQuestion.criteria.trim())
     questions.value.unshift(q)
+    questionPage.value = 1
     newQuestion.prompt = ''
     newQuestion.criteria = ''
     appStore.showSuccess('题目已添加')
@@ -520,6 +536,7 @@ async function removeQuestion(q: PelicanQuestion) {
   try {
     await pelicanAdminAPI.deleteQuestion(q.id)
     questions.value = questions.value.filter((item) => item.id !== q.id)
+    if (questionPage.value > totalQuestionPages.value) questionPage.value = totalQuestionPages.value
   } catch (err) {
     appStore.showError(extractApiErrorMessage(err, '删除失败'))
   }
