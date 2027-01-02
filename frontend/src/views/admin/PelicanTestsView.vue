@@ -470,10 +470,20 @@ async function removePlan(plan: PelicanPlan) {
   }
 }
 async function waitPlanRun(id: number) {
+  let failures = 0
   for (let i = 0; i < 200; i++) {
     await new Promise((resolve) => window.setTimeout(resolve, 2000))
-    const st = await pelicanAdminAPI.getPlanRunStatus(id)
-    if (!st.running) return
+    try {
+      const st = await pelicanAdminAPI.getPlanRunStatus(id)
+      failures = 0
+      if (!st.running) return
+    } catch {
+      failures++
+      if (failures >= 5) {
+        appStore.showError('运行状态查询失败，请稍后刷新作品列表')
+        return
+      }
+    }
   }
 }
 async function runPlan(plan: PelicanPlan) {
