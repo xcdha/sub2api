@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Wei-Shaw/sub2api/internal/pkg/logger"
@@ -106,10 +107,12 @@ type PelicanService struct {
 	settingService *SettingService
 	pricingService *PricingService
 	httpClient     *http.Client
+	planRunMu      sync.Mutex
+	planRunning    map[int64]bool
 }
 
 func NewPelicanService(db *sql.DB, accountRepo AccountRepository, settingService *SettingService, pricingService *PricingService) *PelicanService {
-	return &PelicanService{db: db, accountRepo: accountRepo, settingService: settingService, pricingService: pricingService, httpClient: &http.Client{Timeout: 180 * time.Second}}
+	return &PelicanService{db: db, accountRepo: accountRepo, settingService: settingService, pricingService: pricingService, httpClient: &http.Client{Timeout: 180 * time.Second}, planRunning: make(map[int64]bool)}
 }
 
 type pelicanUsage struct {
@@ -391,6 +394,35 @@ func (s *PelicanService) RunPlanNow(ctx context.Context, id int64) ([]PelicanWor
 		return nil, err
 	}
 	return s.runPlan(ctx, &p)
+}
+
+func (s *PelicanService) StartPlanNow(id int64) (bool, error) {
+	s.planRunMu.Lock()
+	if s.planRunning[id] {
+		s.planRunMu.Unlock()
+		return false, nil
+	}
+	s.planRunning[id] = true
+	s.planRunMu.Unlock()
+	go func() {
+		defer func() {
+			s.planRunMu.Lock()
+			delete(s.planRunning, id)
+			s.planRunMu.Unlock()
+		}()
+		ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+		defer cancel()
+		if _, err := s.RunPlanNow(ctx, id); err != nil {
+			logger.LegacyPrintf("service.pelican", "manual run plan=%d failed: %v", id, err)
+		}
+	}()
+	return true, nil
+}
+
+func (s *PelicanService) IsPlanRunning(id int64) bool {
+	s.planRunMu.Lock()
+	defer s.planRunMu.Unlock()
+	return s.planRunning[id]
 }
 
 func (s *PelicanService) runDue(ctx context.Context) {

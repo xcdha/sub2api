@@ -86,12 +86,17 @@ func (h *PelicanHandler) AdminDeletePlan(c *gin.Context) {
 }
 func (h *PelicanHandler) AdminRunPlan(c *gin.Context) {
 	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
-	works, err := h.svc.RunPlanNow(c.Request.Context(), id)
+	started, err := h.svc.StartPlanNow(id)
 	if err != nil {
 		response.ErrorFrom(c, err)
 		return
 	}
-	response.Success(c, gin.H{"works": works})
+	response.Success(c, gin.H{"started": started, "already_running": !started})
+}
+
+func (h *PelicanHandler) AdminPlanRunStatus(c *gin.Context) {
+	id, _ := strconv.ParseInt(c.Param("id"), 10, 64)
+	response.Success(c, gin.H{"running": h.svc.IsPlanRunning(id)})
 }
 func (h *PelicanHandler) AdminListWorks(c *gin.Context) {
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "200"))

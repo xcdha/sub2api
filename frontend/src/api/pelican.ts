@@ -152,8 +152,12 @@ export const pelicanAdminAPI = {
   async deletePlan(id: number): Promise<void> {
     await apiClient.delete(`/admin/pelican-tests/plans/${id}`)
   },
-  async runPlan(id: number): Promise<{ works: PelicanWork[] }> {
-    const { data } = await apiClient.post(`/admin/pelican-tests/plans/${id}/run`, null, { timeout: 240000 })
+  async runPlan(id: number): Promise<{ started: boolean; already_running?: boolean }> {
+    const { data } = await apiClient.post(`/admin/pelican-tests/plans/${id}/run`, null, { timeout: 15000 })
+    return data
+  },
+  async getPlanRunStatus(id: number): Promise<{ running: boolean }> {
+    const { data } = await apiClient.get(`/admin/pelican-tests/plans/${id}/run-status`)
     return data
   },
   async listWorks(limit = 100): Promise<PelicanWork[]> {

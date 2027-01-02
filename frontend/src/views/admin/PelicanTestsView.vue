@@ -445,6 +445,13 @@ async function removePlan(plan: PelicanPlan) {
     appStore.showError(extractApiErrorMessage(err, '删除失败'))
   }
 }
+async function waitPlanRun(id: number) {
+  for (let i = 0; i < 200; i++) {
+    await new Promise((resolve) => window.setTimeout(resolve, 2000))
+    const st = await pelicanAdminAPI.getPlanRunStatus(id)
+    if (!st.running) return
+  }
+}
 async function runPlan(plan: PelicanPlan) {
   if (runningIds.value.has(plan.id)) return
   const next = new Set(runningIds.value)
@@ -452,10 +459,12 @@ async function runPlan(plan: PelicanPlan) {
   runningIds.value = next
   try {
     const res = await pelicanAdminAPI.runPlan(plan.id)
-    const ok = (res.works || []).filter((w) => w.status === 'success').length
-    const fail = (res.works || []).filter((w) => w.status !== 'success')
-    if (ok > 0) appStore.showSuccess(`已生成 ${ok} 份作品`)
-    if (fail.length) appStore.showError(fail[0]?.error_message || '部分作品生成失败')
+    if (res.already_running) {
+      appStore.showError('该计划已在运行中')
+    } else {
+      await waitPlanRun(plan.id)
+      appStore.showSuccess('运行已完成，作品已刷新')
+    }
     plans.value = await pelicanAdminAPI.listPlans()
     works.value = await pelicanAdminAPI.listWorks(500)
   } catch (err) {

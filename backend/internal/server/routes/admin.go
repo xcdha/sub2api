@@ -934,6 +934,7 @@ func registerPelicanRoutes(admin *gin.RouterGroup, h *handler.Handlers) {
 		pelican.PUT("/plans/:id", h.Pelican.AdminUpdatePlan)
 		pelican.DELETE("/plans/:id", h.Pelican.AdminDeletePlan)
 		pelican.POST("/plans/:id/run", h.Pelican.AdminRunPlan)
+		pelican.GET("/plans/:id/run-status", h.Pelican.AdminPlanRunStatus)
 		pelican.GET("/works", h.Pelican.AdminListWorks)
 		pelican.DELETE("/works/:id", h.Pelican.AdminDeleteWork)
 		pelican.GET("/questions", h.Pelican.AdminListQuestions)
