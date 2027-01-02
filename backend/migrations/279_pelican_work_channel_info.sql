@@ -1,0 +1,4 @@
+-- 记录鹈鹕作品实际生成账号/上游渠道
+ALTER TABLE pelican_works ADD COLUMN IF NOT EXISTS account_id BIGINT NOT NULL DEFAULT 0;
+ALTER TABLE pelican_works ADD COLUMN IF NOT EXISTS account_name TEXT NOT NULL DEFAULT '';
+ALTER TABLE pelican_works ADD COLUMN IF NOT EXISTS upstream_url TEXT NOT NULL DEFAULT '';

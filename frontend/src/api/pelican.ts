@@ -43,6 +43,9 @@ export interface PelicanWork {
   duration_ms: number
   error_message?: string
   source?: string
+  account_id?: number
+  account_name?: string
+  upstream_url?: string
   candy_enabled?: boolean
   candy_question?: string
   candy_verdict?: string
