@@ -60,7 +60,7 @@
       </div>
 
       <div v-else class="pelican-grid">
-        <article v-for="work in filteredWorks" :key="work.id" class="pelican-card">
+        <article v-for="work in filteredWorks" :key="work.id" class="pelican-card" role="button" tabindex="0" @click="openPreview(work)" @keydown.enter="openPreview(work)">
           <button type="button" class="pelican-preview" :title="'查看大图'" @click="openPreview(work)">
             <span class="pelican-test-label">鹈鹕测试</span>
             <span class="pelican-preview-hint">点击查看大图</span>
@@ -166,15 +166,47 @@
           </div>
         </div>
         <div v-if="previewWork" class="pelican-modal" @click.self="previewWork = null">
-          <div class="pelican-modal-card">
-            <header class="flex items-center justify-between gap-3 border-b border-gray-200/70 px-4 py-3 dark:border-dark-700">
+          <div class="pelican-detail-card">
+            <header class="flex flex-wrap items-center justify-between gap-3 border-b border-gray-200/70 px-5 py-4 dark:border-dark-700">
               <div class="min-w-0">
-                <strong class="block truncate text-sm">{{ previewWork.model }} · {{ previewWork.group_name }}</strong>
-                <span class="text-xs text-gray-500">{{ previewWork.reasoning_effort || 'default' }} · {{ formatDuration(previewWork.duration_ms) }}</span>
+                <strong class="block text-base">鹈鹕测试详情</strong>
+                <span class="mt-1 block truncate text-xs text-gray-500">{{ previewWork.model }} · {{ previewWork.group_name || `分组 #${previewWork.group_id}` }}</span>
               </div>
               <button type="button" class="pelican-btn" @click="previewWork = null">关闭</button>
             </header>
-            <iframe :srcdoc="previewWork.content" sandbox="allow-scripts" class="h-[min(82vh,820px)] w-full" title="鹈鹕骑行作品大图"></iframe>
+            <div class="pelican-detail-body">
+              <div class="pelican-detail-preview">
+                <iframe :srcdoc="previewWork.content" sandbox="allow-scripts" title="鹈鹕骑行作品大图"></iframe>
+              </div>
+              <aside class="pelican-detail-info">
+                <section>
+                  <h4>测试信息</h4>
+                  <dl class="pelican-detail-grid">
+                    <div><dt>分组</dt><dd>{{ previewWork.group_name || `#${previewWork.group_id}` }}</dd></div>
+                    <div><dt>模型</dt><dd>{{ previewWork.model || '—' }}</dd></div>
+                    <div><dt>推理强度</dt><dd>{{ previewWork.reasoning_effort || '默认' }}</dd></div>
+                    <div><dt>输出格式</dt><dd>{{ (previewWork.format || 'svg').toUpperCase() }}</dd></div>
+                    <div><dt>生成耗时</dt><dd>{{ formatDuration(previewWork.duration_ms) }}</dd></div>
+                    <div><dt>生成时间</dt><dd>{{ formatTime(previewWork.created_at) }}</dd></div>
+                    <div><dt>来源</dt><dd>{{ previewWork.source === 'self' ? '用户自测' : '站方测试' }}</dd></div>
+                  </dl>
+                </section>
+                <section class="pelican-detail-candy">
+                  <div class="flex items-center justify-between gap-2">
+                    <h4>糖果测试</h4>
+                    <span class="pelican-candy-status" :class="candyStatusClass(previewWork)">{{ candyLabel(previewWork) }}</span>
+                  </div>
+                  <template v-if="previewWork.candy_enabled">
+                    <p class="mt-2 text-xs text-gray-500">{{ candyDetail(previewWork) }}</p>
+                  </template>
+                  <p v-else class="mt-2 text-xs text-gray-400">该鹈鹕测试未开启糖果测试。</p>
+                </section>
+                <section>
+                  <h4>本次提示词</h4>
+                  <pre class="pelican-prompt-box">{{ previewWork.prompt || '—' }}</pre>
+                </section>
+              </aside>
+            </div>
           </div>
         </div>
       </Teleport>
@@ -380,7 +412,7 @@ onBeforeUnmount(stopPolling)
 .pelican-btn, .pelican-select { display: inline-flex; height: 36px; align-items: center; gap: 6px; border-radius: 10px; border: 1px solid #dbe5e8; background: #fff; padding: 0 12px; color: #355267; font-size: 12px; }
 :global(html.dark .pelican-btn), :global(html.dark .pelican-select) { border-color: rgba(148,163,184,.18); background: rgba(255,255,255,.04); color: #cbd5e1; }
 .pelican-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap: 20px; }
-.pelican-card { overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
+.pelican-card { cursor: pointer; overflow: hidden; border-radius: 20px; border: 1px solid #e0eaed; background: rgba(255,255,255,.86); box-shadow: 0 8px 22px rgba(39,76,90,.07); transition: transform .18s ease, box-shadow .18s ease; }
 .pelican-card:hover { transform: translateY(-3px); box-shadow: 0 14px 30px rgba(39,76,90,.13); }
 :global(html.dark .pelican-card) { border-color: rgba(148,163,184,.16); background: rgba(15,23,42,.82); }
 .pelican-preview { position: relative; display: block; width: 100%; height: clamp(300px, 32vw, 380px); cursor: zoom-in; border: 0; border-bottom: 1px solid #eef2f4; background: #fbfdfd; padding: 8px; }
@@ -405,6 +437,32 @@ onBeforeUnmount(stopPolling)
 @keyframes pelican-shimmer { 0% { background-position: 100% 0; } 100% { background-position: 0 0; } }
 .pelican-modal { position: fixed; inset: 0; z-index: 100; display: flex; align-items: center; justify-content: center; background: rgba(2,6,23,.65); padding: 18px; backdrop-filter: blur(4px); }
 .pelican-modal-card { width: min(1100px, 100%); overflow: hidden; border-radius: 20px; background: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.35); }
+.pelican-detail-card { width: min(1220px, 100%); max-height: 92vh; overflow: hidden; display: flex; flex-direction: column; border-radius: 22px; background: #fff; box-shadow: 0 30px 80px rgba(0,0,0,.4); }
+:global(html.dark .pelican-detail-card) { background: #0b1220; color: #e2e8f0; }
+.pelican-detail-body { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr); min-height: 0; overflow: hidden; }
+.pelican-detail-preview { min-height: 0; background: #fff; padding: 12px; }
+.pelican-detail-preview iframe { display: block; width: 100%; height: min(76vh, 780px); border: 0; border-radius: 12px; }
+.pelican-detail-info { min-height: 0; overflow-y: auto; border-left: 1px solid #eef2f4; padding: 18px; }
+:global(html.dark .pelican-detail-info) { border-color: rgba(148,163,184,.15); }
+.pelican-detail-info h4 { margin: 0 0 8px; color: #0f172a; font-size: 12px; font-weight: 700; }
+:global(html.dark .pelican-detail-info h4) { color: #f8fafc; }
+.pelican-detail-info section + section { margin-top: 16px; border-top: 1px solid #eef2f4; padding-top: 14px; }
+:global(html.dark .pelican-detail-info section + section) { border-color: rgba(148,163,184,.14); }
+.pelican-detail-grid { display: grid; gap: 7px; margin: 0; }
+.pelican-detail-grid > div { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; }
+.pelican-detail-grid dt { color: #94a3b8; flex: none; }
+.pelican-detail-grid dd { margin: 0; color: #0f172a; font-weight: 600; text-align: right; word-break: break-word; }
+:global(html.dark .pelican-detail-grid dd) { color: #f8fafc; }
+.pelican-detail-candy { border-radius: 14px; background: #f8fbfc; padding: 12px !important; border: 1px solid #e3ecef !important; }
+:global(html.dark .pelican-detail-candy) { background: rgba(30,41,59,.5); border-color: rgba(148,163,184,.15) !important; }
+.pelican-prompt-box { max-height: 180px; overflow-y: auto; margin: 0; border-radius: 10px; background: #f8fafc; padding: 10px; color: #475569; font-size: 11px; line-height: 1.6; white-space: pre-wrap; word-break: break-word; }
+:global(html.dark .pelican-prompt-box) { background: rgba(255,255,255,.04); color: #cbd5e1; }
+@media (max-width: 900px) {
+  .pelican-detail-card { max-height: 94vh; overflow-y: auto; }
+  .pelican-detail-body { display: block; overflow: visible; }
+  .pelican-detail-preview iframe { height: min(58vh, 520px); }
+  .pelican-detail-info { border-left: 0; border-top: 1px solid #eef2f4; overflow: visible; }
+}
 :global(html.dark .pelican-modal-card) { background: #0b1220; color: #e2e8f0; }
 
 .pelican-primary { border-color: transparent; background: linear-gradient(135deg, rgb(var(--c-primary-400, 45 212 191)), rgb(var(--c-primary-600, 13 148 136))); color: #fff; font-weight: 700; }
